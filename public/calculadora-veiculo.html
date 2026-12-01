@@ -676,6 +676,14 @@
     // Esconde os botoes de edicao para quem nao pode editar
     $$('button').forEach(b => { if (/Editar/.test(b.textContent) && !g) b.style.display = 'none'; });
     if (!g) { const b = $('#btn-registrar-venda'); if (b) b.style.display = 'none'; const x = $('#btn-excluir-veiculo'); if (x) x.style.display = 'none'; }
+    // Vendedor: sem análise financeira, origem do capital, custos, resultado e bloco de exclusão
+    if (!g) {
+      ['2. Análise FIPE', '3. Origem do Capital', '4. Custos Adicionais', '5. Resultado da Operação'].forEach(t => {
+        const el = secao(t); if (el) el.style.display = 'none';
+      });
+      const perigo = $$('h3').find(h => /NÃO PODE SER DESFEITA/i.test(h.textContent));
+      if (perigo) (perigo.closest('section') || perigo.parentElement).style.display = 'none';
+    }
     // Veiculo vendido: edicoes bloqueadas; so e permitido marcar como Retirado
     document.body.classList.toggle('veiculo-vendido', !!D.vendido);
     if (D.vendido) {
