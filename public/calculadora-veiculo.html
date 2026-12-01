@@ -558,7 +558,7 @@
       resul.parentNode.insertBefore(box, resul);
     };
     cardJuros();
-    if (placaTopo) placaTopo.textContent = g ? (v.placa || '—') : 'Restrito';
+    if (placaTopo) placaTopo.textContent = (v.placa || '—');
     const precoTopo = $$('div.text-2xl').find(e => /R\$/.test(e.textContent));
     if (precoTopo) precoTopo.textContent = brl(venda);
     const sub = folha(t => t.startsWith('• '));
@@ -569,8 +569,8 @@
     if (s1) {
       const grade = $('.grid', s1);
       grade.innerHTML = [
-        ['Data de aquisição', dataBR(v.data_aquisicao)], ['Placa', g ? (v.placa || '—') : 'Restrito'],
-        ['RENAVAM', g ? (v.renavam || '—') : 'Restrito'], ['Chassi', g ? (v.chassi || '—') : 'Restrito'],
+        ['Data de aquisição', dataBR(v.data_aquisicao)], ['Placa', (v.placa || '—')],
+        ['RENAVAM', (v.renavam || '—')], ['Chassi', (v.chassi || '—')],
         ['Marca', v.marca || '—'], ['Ano de fabricação', v.ano_fabricacao ?? '—'], ['Ano do modelo', v.ano_modelo ?? '—'],
         ['Quilometragem', km], ['Cor', v.cor || '—'], ['Combustível', v.combustivel || '—'], ['Câmbio', v.cambio || '—'],
         ['Número do motor', v.numero_motor || '—'], ['Potência do motor', v.potencia_motor || '—'], ['Portas', v.portas ?? '—'], ['Lugares', v.lugares ?? '—'], ['Categoria / Carroceria', v.categoria || '—'],

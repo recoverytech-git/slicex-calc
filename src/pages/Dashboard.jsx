@@ -3,7 +3,7 @@ import BotaoInstalar from "../components/BotaoInstalar";
 // sem-rascunho: painel somente de consulta, sem formulário
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Calculator, LayoutDashboard, Warehouse, Car, Boxes, Coins, Target, BarChart3, Percent, Layers } from "lucide-react";
+import { Calculator, LayoutDashboard, Warehouse, Car, Boxes, Coins, Target, BarChart3, Percent, Layers, Lock } from "lucide-react";
 import GestaoInteligente from "../components/GestaoInteligente";
 import KpisVendidos from "../components/KpisVendidos";
 import JurosResumo from "../components/JurosResumo";
@@ -64,6 +64,23 @@ function GraficoBarras({ titulo, dados, formatar = (v) => v }) {
   );
 }
 
+/** Total no pátio para o vendedor (única informação de quantidade liberada). */
+function TotalPatioVendedor() {
+  const [n, setN] = useState(null);
+  useEffect(() => {
+    if (!supabaseConfigurado) return;
+    supabase.from("v_veiculos_vendedor").select("status").then(({ data }) =>
+      setN((data ?? []).filter((v) => v.status !== "vendido").length));
+  }, []);
+  return (
+    <div className="db-kpi">
+      <div className="db-kpi-top"><span className="db-kpi-l">Total no pátio</span><span className="db-kpi-ic"><Boxes size={16} /></span></div>
+      <div className="db-kpi-v">{n ?? "—"}</div>
+      <div className="db-kpi-s">unidades não vendidas</div>
+    </div>
+  );
+}
+
 export default function Dashboard() {
   const { perfil } = useAuth();
   const gestao = GESTAO.includes(perfil?.papel);
@@ -116,6 +133,37 @@ export default function Dashboard() {
   const potencial = emEstoque.reduce((s, v) => s + Number(v.preco_venda_pretendido ?? 0), 0);
   // Margem = venda pretendida - compra - custos adicionais, somada para todo o estoque
   const margemValor = emEstoque.reduce((s, v) => s + Number(v.preco_venda_pretendido ?? 0) - Number(v.preco_compra ?? 0) - (custosPorVeiculo[v.id] || 0), 0);
+
+  if (!gestao) {
+    const RESTRITOS = ["Faturamento", "Resultado final", "Juros pagos", "Capital investido", "Potencial de venda", "Margem projetada"];
+    return (
+      <PageTransition>
+        <div className="page-bg">
+          <style>{CSS}</style>
+          <Header subtitle="Dashboard" />
+          <main className="db-wrap">
+            <header className="db-head">
+              <div>
+                <div className="db-eyebrow">Visão geral da operação</div>
+                <h1 className="db-title"><LayoutDashboard size={24} /> Dashboard</h1>
+                <p className="db-sub">Acompanhe o pátio e acesse o simulador.</p>
+              </div>
+              <Link to="/simulador-decisao" className="db-btn"><Calculator size={16} /> Simulador</Link>
+            </header>
+            <div className="db-kgrid">
+              <TotalPatioVendedor />
+              {RESTRITOS.map((rot) => (
+                <div key={rot} className="db-kpi">
+                  <div className="db-kpi-top"><span className="db-kpi-l">{rot}</span><span className="db-kpi-ic"><Lock size={16} /></span></div>
+                  <div className="db-kpi-v" style={{ fontSize: 15, color: "#94a3b8" }}>Restrito ao seu perfil</div>
+                </div>
+              ))}
+            </div>
+          </main>
+        </div>
+      </PageTransition>
+    );
+  }
 
   return (
     <PageTransition>

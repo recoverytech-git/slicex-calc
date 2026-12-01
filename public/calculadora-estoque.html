@@ -481,14 +481,16 @@
       if (!grade || !s) return;
       grade.style.gridTemplateColumns = 'repeat(auto-fill, minmax(230px, 1fr))';
       const RESTRITO = 'Restrito ao seu perfil';
-      const pctTxt = v => v == null ? RESTRITO : `${v >= 0 ? '+' : ''}${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
-      const brlTxt = v => v == null ? RESTRITO : fmtBRL(v);
+      const vend = dados.papel === 'vendedor';
+      const V = (val, f) => vend ? RESTRITO : f(val);
+      const pctTxt = v => (vend || v == null) ? RESTRITO : `${v >= 0 ? '+' : ''}${v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      const brlTxt = v => (vend || v == null) ? RESTRITO : fmtBRL(v);
       const corLucro = v => v == null ? '#64748b' : (v >= 0 ? '#059669' : '#ba1a1a');
       const cartoes = [
         { rot: 'TOTAL NO PÁTIO', ico: 'inventory_2', val: String(s.total), sub: 'unidades não vendidas' + (s.checados == null ? '' : ` · ${s.checados} com checklist`) },
-        { rot: 'VALOR DE VENDA PELA FIPE', ico: 'account_balance', val: fmtBRL(s.potFipe), sub: 'Potencial somando os valores FIPE' },
-        { rot: 'VALOR DE VENDA ACIMA DA FIPE', ico: 'trending_up', val: fmtBRL(s.potPret), sub: 'Potencial somando os valores pretendidos' },
-        { rot: 'TICKET MÉDIO FIPE', ico: 'bar_chart', val: fmtBRL(s.ticketFipe), sub: `Faixa ${fmtBRL(s.minFipe)} – ${fmtBRL(s.maxFipe)}` },
+        { rot: 'VALOR DE VENDA PELA FIPE', ico: 'account_balance', val: V(s.potFipe, fmtBRL), sub: vend ? RESTRITO : 'Potencial somando os valores FIPE' },
+        { rot: 'VALOR DE VENDA ACIMA DA FIPE', ico: 'trending_up', val: V(s.potPret, fmtBRL), sub: vend ? RESTRITO : 'Potencial somando os valores pretendidos' },
+        { rot: 'TICKET MÉDIO FIPE', ico: 'bar_chart', val: V(s.ticketFipe, fmtBRL), sub: vend ? RESTRITO : `Faixa ${fmtBRL(s.minFipe)} – ${fmtBRL(s.maxFipe)}` },
         { rot: 'LUCRO ATUAL NA FIPE', ico: 'payments', val: brlTxt(s.lucroFipe), sub: 'Potencial FIPE − capital investido', cor: corLucro(s.lucroFipe) },
         { rot: 'LUCRO ATUAL ACIMA DA FIPE', ico: 'payments', val: brlTxt(s.lucroPret), sub: 'Potencial pretendido − capital investido', cor: corLucro(s.lucroPret) },
         { rot: 'MARGEM ESTIMADA NA FIPE', ico: 'percent', val: pctTxt(s.margemFipe), sub: 'Lucro FIPE ÷ potencial FIPE', cor: corLucro(s.margemFipe) },
