@@ -1,5 +1,7 @@
 import { supabase, supabaseConfigurado } from "./supabase";
-import { BUCKET_FOTOS, MAX_FOTOS, validarArquivo, nomeSeguro } from "./fotos";
+import { MAX_FOTOS, validarArquivo, nomeSeguro } from "./fotos";
+
+export const BUCKET_SIM = "simulacoes-fotos";
 
 export const PAPEIS_CONSULTA = ["admin_master", "proprietario", "gerente"];
 export const podeConsultarSimulacoes = (papel) => PAPEIS_CONSULTA.includes(papel);
@@ -59,10 +61,10 @@ export async function salvarSimulacao({ perfil, placa, km, observacoes, dados, a
   const caminhos = [];
   for (let i = 0; i < arquivos.length; i++) {
     const file = await comprimirFoto(arquivos[i]);
-    const caminho = `${org}/simulacoes/${id}/${Date.now()}-${i}-${nomeSeguro(file.name)}`;
-    const up = await supabase.storage.from(BUCKET_FOTOS).upload(caminho, file, { contentType: file.type, upsert: false });
+    const caminho = `${org}/${id}/${Date.now()}-${i}-${nomeSeguro(file.name)}`;
+    const up = await supabase.storage.from(BUCKET_SIM).upload(caminho, file, { contentType: file.type, upsert: false });
     if (up.error) {
-      if (caminhos.length) await supabase.storage.from(BUCKET_FOTOS).remove(caminhos);
+      if (caminhos.length) await supabase.storage.from(BUCKET_SIM).remove(caminhos);
       await supabase.from("simulacoes_veiculo").delete().eq("id", id);
       return { error: up.error };
     }
@@ -85,14 +87,14 @@ export async function listarSimulacoes({ placa = "" } = {}) {
 /** Links temporários (1 hora) das fotos, já que o bucket é privado. */
 export async function urlsFotos(caminhos) {
   if (!caminhos?.length) return [];
-  const { data } = await supabase.storage.from(BUCKET_FOTOS).createSignedUrls(caminhos, 3600);
+  const { data } = await supabase.storage.from(BUCKET_SIM).createSignedUrls(caminhos, 3600);
   return (data ?? []).map((d) => d.signedUrl).filter(Boolean);
 }
 
 /** Exclusão: remove as fotos do armazenamento e depois o registro. */
 export async function excluirSimulacao(sim) {
   if (sim.fotos?.length) {
-    const r = await supabase.storage.from(BUCKET_FOTOS).remove(sim.fotos);
+    const r = await supabase.storage.from(BUCKET_SIM).remove(sim.fotos);
     if (r.error) return { error: r.error };
   }
   return supabase.from("simulacoes_veiculo").delete().eq("id", sim.id);

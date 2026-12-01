@@ -2,7 +2,7 @@ import logoPadrao from "../assets/logo.png";
 import { carregarLogo } from "../lib/relatorioPdf";
 import { parseMoeda, mascararReais } from "../lib/moeda";
 import { useEffect, useMemo, useState } from "react";
-import { Save, ImagePlus, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { Save, ImagePlus, AlertTriangle, CheckCircle2, MessageSquare, X } from "lucide-react";
 import { salvarSimulacao, verificarPlaca, placaValida, normalizarPlaca } from "../lib/simulacoes";
 import { useAuth } from "../lib/auth";
 import { Calculator, Car, Target, Banknote, Percent, CalendarDays, Landmark, Scale, FileDown } from "lucide-react";
@@ -74,6 +74,26 @@ function Seletor({ rotulo, value, onChange, opcoes }) {
   );
 }
 
+/** Miniatura de uma foto selecionada, com botão para remover antes de salvar. */
+function MiniaturaFoto({ arquivo, numero, onRemover }) {
+  const [src, setSrc] = useState(null);
+  useEffect(() => {
+    const url = URL.createObjectURL(arquivo);
+    setSrc(url);
+    return () => URL.revokeObjectURL(url);
+  }, [arquivo]);
+  return (
+    <div style={{ position: "relative", borderRadius: 12, overflow: "hidden", border: "1px solid #e2e8f0", aspectRatio: "4 / 3", background: "#f8fafc" }}>
+      {src && <img src={src} alt={`Foto ${numero}`} style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />}
+      <span style={{ position: "absolute", left: 6, bottom: 6, fontSize: 11, fontWeight: 700, color: "#fff", background: "rgba(15,23,42,.65)", padding: "2px 7px", borderRadius: 999 }}>{numero}</span>
+      <button type="button" onClick={onRemover} aria-label={`Remover foto ${numero}`}
+        style={{ position: "absolute", top: 6, right: 6, width: 24, height: 24, borderRadius: 999, border: "none", background: "rgba(15,23,42,.7)", color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <X size={13} />
+      </button>
+    </div>
+  );
+}
+
 export default function SimuladorDecisao() {
   const [v, setV] = useRascunho("simulador.form", { placa: "", km: "", observacoes: "", fipe: "", compra: "", pretendido: "", custos: "", tipoCapital: "Próprio", valorFinanciado: "", entrada: "", taxa: "3.9", meses: "1", sistema: "Price" });
   const num = (k) => { const x = parseMoeda(v[k]); return Number.isFinite(x) ? x : 0; };
@@ -125,19 +145,17 @@ export default function SimuladorDecisao() {
     setV((p) => ({ ...p, placa: "", km: "", observacoes: "" }));
     setStatusPlaca(null);
   };
-  const cardDados = (
+  const cardVeiculo = (
     <section className="sd-card" style={{ marginBottom: 18 }}>
       <div className="sd-head">
         <div className="sd-icon"><Car size={18} /></div>
         <div><h2 className="sd-h2">Veículo da avaliação</h2><p className="sd-hsub">Somente dados do veículo. Nenhum dado do cliente é guardado.</p></div>
       </div>
-      <div className="sd-row">
+      <div className="sd-row sd-row-2">
         <div><label className="sd-label">Placa</label>
           <input className="sd-input" value={v.placa} onChange={(e) => setV({ ...v, placa: e.target.value.toUpperCase() })} placeholder="ABC1D23" maxLength={8} style={{ fontFamily: "ui-monospace, monospace", fontWeight: 700 }} /></div>
         <div><label className="sd-label">Quilometragem atual</label>
           <input className="sd-input" inputMode="numeric" value={v.km ? kmNum.toLocaleString("pt-BR") : ""} onChange={(e) => setV({ ...v, km: e.target.value.replace(/\D/g, "") })} placeholder="Ex.: 85.000" /></div>
-        <div style={{ gridColumn: "span 2" }}><label className="sd-label">Observações</label>
-          <textarea className="sd-input" style={{ height: "auto", minHeight: 44, padding: 12 }} rows={2} value={v.observacoes} onChange={(e) => setV({ ...v, observacoes: e.target.value })} placeholder="Ex.: pneus novos, arranhão na porta traseira" /></div>
       </div>
       {statusPlaca && !statusPlaca.erro && (
         <p style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: bloqueada ? "#b91c1c" : statusPlaca.simulacoes ? "#b45309" : "#059669", display: "flex", gap: 8, alignItems: "center" }}>
@@ -149,15 +167,31 @@ export default function SimuladorDecisao() {
               : "Placa nova: nenhuma simulação anterior."}
         </p>
       )}
-      <div style={{ marginTop: 14 }}>
+      <div style={{ marginTop: 16 }}>
         <label className="sd-label">Fotos (até 15) · {arquivos.length} selecionada(s)</label>
-        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 42, padding: "0 16px", borderRadius: 12, border: "1px dashed #93c5fd", background: "#eff6ff", color: "#2563eb", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
-          <ImagePlus size={16} /> Adicionar fotos
-          <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={selecionarFotos} style={{ display: "none" }} />
-        </label>
-        {arquivos.length > 0 && <button type="button" onClick={() => setArquivos([])} style={{ marginLeft: 10, background: "none", border: "none", color: "#b91c1c", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Remover todas</button>}
-        <p className="sd-hsub" style={{ marginTop: 8 }}>JPG, PNG ou WebP até 8 MB cada. Fotos grandes são reduzidas automaticamente antes de salvar.</p>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 10, alignItems: "center", marginTop: 6 }}>
+          <label style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 42, padding: "0 16px", borderRadius: 12, border: "1px dashed #93c5fd", background: "#eff6ff", color: "#2563eb", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+            <ImagePlus size={16} /> Adicionar fotos
+            <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={selecionarFotos} style={{ display: "none" }} />
+          </label>
+          {arquivos.length > 0 && <button type="button" onClick={() => setArquivos([])} style={{ background: "none", border: "none", color: "#b91c1c", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Remover todas</button>}
+        </div>
+        {arquivos.length > 0 && (
+          <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", marginTop: 12 }}>
+            {arquivos.map((f, idx) => <MiniaturaFoto key={`${f.name}-${idx}`} arquivo={f} numero={idx + 1} onRemover={() => setArquivos((a) => a.filter((_, k) => k !== idx))} />)}
+          </div>
+        )}
+        <p className="sd-hsub" style={{ marginTop: 10 }}>JPG, PNG ou WebP até 8 MB cada. Fotos grandes são reduzidas automaticamente antes de salvar.</p>
       </div>
+    </section>
+  );
+  const cardObservacoes = (
+    <section className="sd-card" style={{ marginBottom: 18 }}>
+      <div className="sd-head">
+        <div className="sd-icon"><MessageSquare size={18} /></div>
+        <div><h2 className="sd-h2">Observações</h2><p className="sd-hsub">Estado do veículo, detalhes e avarias.</p></div>
+      </div>
+      <textarea className="sd-input" style={{ height: "auto", minHeight: 96, padding: 12 }} rows={4} value={v.observacoes} onChange={(e) => setV({ ...v, observacoes: e.target.value })} placeholder="Ex.: pneus novos, arranhão na porta traseira" />
       {msgSalvar && <p style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: msgSalvar.tipo === "ok" ? "#059669" : "#b91c1c" }}>{msgSalvar.texto}</p>}
       <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
         <button type="button" className="sd-btn-pdf" disabled={!podeSalvar} onClick={salvar} style={{ opacity: podeSalvar ? 1 : 0.5 }}>
@@ -253,6 +287,7 @@ export default function SimuladorDecisao() {
             </button>
           </div>
 
+          {cardVeiculo}
           <section className="sd-card">
             <div className="sd-head">
               <div className="sd-icon"><Calculator size={18} /></div>
@@ -279,7 +314,7 @@ export default function SimuladorDecisao() {
                   </div>
                 </div>
                 <div className="sd-row sd-row-5">
-                  <Campo rotulo="Valor financiado (R$) · igual ao valor de compra" value={mascararReais(v.compra).exibicao} onChange={() => {}} readOnly />
+                  <Campo rotulo="Valor financiado (R$)" value={mascararReais(v.compra).exibicao} onChange={() => {}} readOnly />
                   <Campo rotulo="Entrada (R$)" value={mascararReais(v.entrada).exibicao} onChange={setMoeda("entrada")} />
                   <Campo rotulo="Taxa mensal (%)" value={v.taxa} onChange={set("taxa")} />
                   <Campo rotulo="Parcelas (meses)" value={v.meses} onChange={set("meses")} inputMode="numeric" />
@@ -289,7 +324,7 @@ export default function SimuladorDecisao() {
             )}
           </section>
 
-          {cardDados}
+          {cardObservacoes}
           {temValores ? (
             <div className="sd-results">
               {bloco("Venda pela FIPE", Car, r.pelaFipe, num("fipe"))}
