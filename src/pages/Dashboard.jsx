@@ -1,4 +1,5 @@
 import { DB_CSS } from "../components/dbEstilos";
+import Estoque from "./Estoque";
 import BotaoInstalar from "../components/BotaoInstalar";
 // sem-rascunho: painel somente de consulta, sem formulário
 import { useEffect, useState } from "react";
@@ -134,36 +135,8 @@ export default function Dashboard() {
   // Margem = venda pretendida - compra - custos adicionais, somada para todo o estoque
   const margemValor = emEstoque.reduce((s, v) => s + Number(v.preco_venda_pretendido ?? 0) - Number(v.preco_compra ?? 0) - (custosPorVeiculo[v.id] || 0), 0);
 
-  if (!gestao) {
-    const RESTRITOS = ["Faturamento", "Resultado final", "Juros pagos", "Capital investido", "Potencial de venda", "Margem projetada"];
-    return (
-      <PageTransition>
-        <div className="page-bg">
-          <style>{CSS}</style>
-          <Header subtitle="Dashboard" />
-          <main className="db-wrap">
-            <header className="db-head">
-              <div>
-                <div className="db-eyebrow">Visão geral da operação</div>
-                <h1 className="db-title"><LayoutDashboard size={24} /> Dashboard</h1>
-                <p className="db-sub">Acompanhe o pátio e acesse o simulador.</p>
-              </div>
-              <Link to="/simulador-decisao" className="db-btn"><Calculator size={16} /> Simulador</Link>
-            </header>
-            <div className="db-kgrid">
-              <TotalPatioVendedor />
-              {RESTRITOS.map((rot) => (
-                <div key={rot} className="db-kpi">
-                  <div className="db-kpi-top"><span className="db-kpi-l">{rot}</span><span className="db-kpi-ic"><Lock size={16} /></span></div>
-                  <div className="db-kpi-v" style={{ fontSize: 15, color: "#94a3b8" }}>Restrito ao seu perfil</div>
-                </div>
-              ))}
-            </div>
-          </main>
-        </div>
-      </PageTransition>
-    );
-  }
+  // Vendedor: a página inicial é o estoque completo (valores restritos ao perfil)
+  if (!gestao) return <Estoque />;
 
   return (
     <PageTransition>

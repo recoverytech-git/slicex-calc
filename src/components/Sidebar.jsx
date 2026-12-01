@@ -13,7 +13,8 @@ export default function Sidebar({ aberta = true }) {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const marca = useMarca();
-  const [calcAberto, setCalcAberto] = useState(() => ROTAS_CALCULADORAS.some((r) => pathname.startsWith(r)));
+  // Cada grupo abre e fecha de forma independente (abre automaticamente quando a rota atual pertence a ele)
+  const [gruposAbertos, setGruposAbertos] = useState({});
   const logoSidebar = marca.logo_sidebar || logo;
   const itens = itensNav(perfil?.papel);
 
@@ -37,14 +38,15 @@ export default function Sidebar({ aberta = true }) {
 
           if (tipo === "grupo") {
             const filhos = itens.filter((c) => c.grupo === id);
+            const aberto = gruposAbertos[id] ?? filhos.some((c) => pathname.startsWith(c.to));
             return (
               <div key={id}>
-                <button type="button" className="sidebar-link" onClick={() => setCalcAberto((v) => !v)}
-                  aria-expanded={calcAberto} style={{ width: "100%", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" }}>
+                <button type="button" className="sidebar-link" onClick={() => setGruposAbertos((g) => ({ ...g, [id]: !aberto }))}
+                  aria-expanded={aberto} style={{ width: "100%", background: "transparent", border: "none", cursor: "pointer", textAlign: "left" }}>
                   <Icon size={17} /> {label}
-                  <ChevronDown size={15} style={{ marginLeft: "auto", transform: calcAberto ? "rotate(180deg)" : "none", transition: "transform .25s ease" }} />
+                  <ChevronDown size={15} style={{ marginLeft: "auto", transform: aberto ? "rotate(180deg)" : "none", transition: "transform .25s ease" }} />
                 </button>
-                {calcAberto && (
+                {aberto && (
                   <div style={{ display: "flex", flexDirection: "column", gap: 4, paddingLeft: 14, marginTop: 4 }}>
                     {filhos.map((c) => (
                       <NavLink key={c.to} to={c.to} className={({ isActive }) => `sidebar-link${isActive ? " ativo" : ""}`} style={linkStyle}>

@@ -671,14 +671,7 @@
       ctl.innerHTML = '<span class="ve-label mr-1">Status</span>' + Object.entries(ROT).filter(([k]) => !D.vendido || k === 'retirado').map(([k, r]) => `<button type="button" data-status-set="${k}" class="status-pill ${v.status === k ? 'on' : ''}">${r}</button>`).join('');
     }
 
-    // Alerta antes de publicar: fotos e checklist
-    const faltas = [!fotos.some(f => f.url) ? 'fotos' : null, !ck ? 'checklist' : null].filter(Boolean);
-    let al = document.getElementById('alerta-cadastro');
-    if (faltas.length) {
-      if (!al) { al = document.createElement('div'); al.id = 'alerta-cadastro'; const sec1 = secao('1. Identificação'); if (sec1) sec1.parentElement.insertBefore(al, sec1); }
-      al.style.cssText = 'padding:12px 16px;border-radius:14px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font:600 13px Inter,sans-serif';
-      al.textContent = 'Antes de publicar, complete: ' + faltas.join(' e ') + '.';
-    } else if (al) al.remove();
+
 
     // Esconde os botoes de edicao para quem nao pode editar
     $$('button').forEach(b => { if (/Editar/.test(b.textContent) && !g) b.style.display = 'none'; });
