@@ -1,4 +1,5 @@
 import Custos from "./pages/Custos";
+import Simulacoes from "./pages/Simulacoes";
 import Marketplace from "./pages/Marketplace";
 import CatalogoPublicoAdmin from "./pages/CatalogoPublicoAdmin";
 import Catalogo from "./pages/Catalogo";
@@ -77,6 +78,7 @@ function AnimatedRoutes() {
           <Route path="/marketplace" element={<Marketplace />} />
           <Route path="/marketplace/pagina/:n" element={<Marketplace />} />
           <Route path="/custos" element={<RotaPrivada papeis={["admin_master", "proprietario", "gerente"]}><Custos /></RotaPrivada>} />
+          <Route path="/simulacoes" element={<RotaPrivada papeis={["admin_master", "proprietario", "gerente"]}><Simulacoes /></RotaPrivada>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>

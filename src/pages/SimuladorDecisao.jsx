@@ -1,7 +1,10 @@
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo } from "../lib/relatorioPdf";
 import { parseMoeda, mascararReais } from "../lib/moeda";
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { Save, ImagePlus, AlertTriangle, CheckCircle2 } from "lucide-react";
+import { salvarSimulacao, verificarPlaca, placaValida, normalizarPlaca } from "../lib/simulacoes";
+import { useAuth } from "../lib/auth";
 import { Calculator, Car, Target, Banknote, Percent, CalendarDays, Landmark, Scale, FileDown } from "lucide-react";
 import { gerarPdfSimulacao } from "../lib/simuladorPdf";
 import PageTransition from "../components/PageTransition";
@@ -72,7 +75,7 @@ function Seletor({ rotulo, value, onChange, opcoes }) {
 }
 
 export default function SimuladorDecisao() {
-  const [v, setV] = useRascunho("simulador.form", { fipe: "", compra: "", pretendido: "", custos: "", tipoCapital: "Próprio", valorFinanciado: "", entrada: "", taxa: "3.9", meses: "1", sistema: "Price" });
+  const [v, setV] = useRascunho("simulador.form", { placa: "", km: "", observacoes: "", fipe: "", compra: "", pretendido: "", custos: "", tipoCapital: "Próprio", valorFinanciado: "", entrada: "", taxa: "3.9", meses: "1", sistema: "Price" });
   const num = (k) => { const x = parseMoeda(v[k]); return Number.isFinite(x) ? x : 0; };
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const setMoeda = (k) => (e) => setV({ ...v, [k]: mascararReais(e.target.value).exibicao });
@@ -82,6 +85,88 @@ export default function SimuladorDecisao() {
     taxa: num("taxa"), meses: num("meses"), sistema: v.sistema,
   }), [v]);
   const temValores = num("compra") > 0 && (num("fipe") > 0 || num("pretendido") > 0);
+  const { perfil } = useAuth();
+  const [arquivos, setArquivos] = useState([]);
+  const [statusPlaca, setStatusPlaca] = useState(null);
+  const [salvando, setSalvando] = useState(false);
+  const [msgSalvar, setMsgSalvar] = useState(null);
+  const placaN = normalizarPlaca(v.placa);
+  const kmNum = parseInt(String(v.km || "").replace(/\D/g, ""), 10) || 0;
+  useEffect(() => {
+    if (!placaValida(placaN)) { setStatusPlaca(null); return; }
+    const t = setTimeout(async () => {
+      const { data, error } = await verificarPlaca(placaN);
+      setStatusPlaca(error ? { erro: error.message } : data);
+    }, 400);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [placaN]);
+  const bloqueada = !!statusPlaca?.no_estoque;
+  const podeSalvar = temValores && placaValida(placaN) && !bloqueada && !salvando;
+  const dataCurta = (d) => new Date(d).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" });
+  const selecionarFotos = (e) => {
+    const novas = Array.from(e.target.files || []);
+    e.target.value = "";
+    setArquivos((atuais) => [...atuais, ...novas].slice(0, 15));
+  };
+  const salvar = async () => {
+    setSalvando(true); setMsgSalvar(null);
+    const dados = {
+      fipe: num("fipe"), compra: num("compra"), pretendido: num("pretendido"), custos: num("custos"),
+      tipoCapital: v.tipoCapital, valorFinanciado: num("compra"), entrada: num("entrada"), taxa: num("taxa"), meses: num("meses"), sistema: v.sistema,
+      melhorFipe: r.pelaFipe.melhor, melhorPretendido: r.pelaPretendido.melhor,
+      lucroAvistaPretendido: r.pelaPretendido.avista.resultadoLiquido, lucroFinanciadoPretendido: r.pelaPretendido.comFin.resultadoLiquido,
+    };
+    const { error } = await salvarSimulacao({ perfil, placa: placaN, km: kmNum, observacoes: v.observacoes, dados, arquivos });
+    setSalvando(false);
+    if (error) { setMsgSalvar({ tipo: "erro", texto: error.message }); return; }
+    setMsgSalvar({ tipo: "ok", texto: "Simulação salva no histórico da placa." });
+    setArquivos([]);
+    setV((p) => ({ ...p, placa: "", km: "", observacoes: "" }));
+    setStatusPlaca(null);
+  };
+  const cardDados = (
+    <section className="sd-card" style={{ marginBottom: 18 }}>
+      <div className="sd-head">
+        <div className="sd-icon"><Car size={18} /></div>
+        <div><h2 className="sd-h2">Veículo da avaliação</h2><p className="sd-hsub">Somente dados do veículo. Nenhum dado do cliente é guardado.</p></div>
+      </div>
+      <div className="sd-row">
+        <div><label className="sd-label">Placa</label>
+          <input className="sd-input" value={v.placa} onChange={(e) => setV({ ...v, placa: e.target.value.toUpperCase() })} placeholder="ABC1D23" maxLength={8} style={{ fontFamily: "ui-monospace, monospace", fontWeight: 700 }} /></div>
+        <div><label className="sd-label">Quilometragem atual</label>
+          <input className="sd-input" inputMode="numeric" value={v.km ? kmNum.toLocaleString("pt-BR") : ""} onChange={(e) => setV({ ...v, km: e.target.value.replace(/\D/g, "") })} placeholder="Ex.: 85.000" /></div>
+        <div style={{ gridColumn: "span 2" }}><label className="sd-label">Observações</label>
+          <textarea className="sd-input" style={{ height: "auto", minHeight: 44, padding: 12 }} rows={2} value={v.observacoes} onChange={(e) => setV({ ...v, observacoes: e.target.value })} placeholder="Ex.: pneus novos, arranhão na porta traseira" /></div>
+      </div>
+      {statusPlaca && !statusPlaca.erro && (
+        <p style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: bloqueada ? "#b91c1c" : statusPlaca.simulacoes ? "#b45309" : "#059669", display: "flex", gap: 8, alignItems: "center" }}>
+          {bloqueada ? <AlertTriangle size={15} /> : <CheckCircle2 size={15} />}
+          {bloqueada
+            ? "Esta placa já está cadastrada no estoque. Simulações são só para veículos que nunca entraram no estoque."
+            : statusPlaca.simulacoes
+              ? `Já existe ${statusPlaca.simulacoes} simulação(ões) desta placa. Última em ${dataCurta(statusPlaca.ultima)}. Esta será mais uma passagem no histórico.`
+              : "Placa nova: nenhuma simulação anterior."}
+        </p>
+      )}
+      <div style={{ marginTop: 14 }}>
+        <label className="sd-label">Fotos (até 15) · {arquivos.length} selecionada(s)</label>
+        <label style={{ display: "inline-flex", alignItems: "center", gap: 8, height: 42, padding: "0 16px", borderRadius: 12, border: "1px dashed #93c5fd", background: "#eff6ff", color: "#2563eb", fontWeight: 700, fontSize: 13, cursor: "pointer" }}>
+          <ImagePlus size={16} /> Adicionar fotos
+          <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={selecionarFotos} style={{ display: "none" }} />
+        </label>
+        {arquivos.length > 0 && <button type="button" onClick={() => setArquivos([])} style={{ marginLeft: 10, background: "none", border: "none", color: "#b91c1c", fontWeight: 700, cursor: "pointer", fontSize: 13 }}>Remover todas</button>}
+        <p className="sd-hsub" style={{ marginTop: 8 }}>JPG, PNG ou WebP até 8 MB cada. Fotos grandes são reduzidas automaticamente antes de salvar.</p>
+      </div>
+      {msgSalvar && <p style={{ margin: "12px 0 0", fontSize: 13, fontWeight: 700, color: msgSalvar.tipo === "ok" ? "#059669" : "#b91c1c" }}>{msgSalvar.texto}</p>}
+      <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+        <button type="button" className="sd-btn-pdf" disabled={!podeSalvar} onClick={salvar} style={{ opacity: podeSalvar ? 1 : 0.5 }}>
+          <Save size={16} /> {salvando ? "Salvando…" : "Salvar simulação"}
+        </button>
+      </div>
+    </section>
+  );
+
   const gerarPdf = async () => gerarPdfSimulacao({ logo: await carregarLogo(logoPadrao),
     entradas: [
       ["Valor FIPE", BRL(num("fipe"))],
@@ -204,6 +289,7 @@ export default function SimuladorDecisao() {
             )}
           </section>
 
+          {cardDados}
           {temValores ? (
             <div className="sd-results">
               {bloco("Venda pela FIPE", Car, r.pelaFipe, num("fipe"))}

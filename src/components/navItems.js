@@ -8,7 +8,8 @@ export const NAV_PRINCIPAL = [
   { to: "/amortizacao", label: "Amortização", curto: "Amortiz.", icon: Scissors, grupo: "calculadoras" },
   { to: "/calcula-car-novo", label: "Calcula-Car", curto: "Carro", icon: Car },
   { to: "/estoque", label: "Estoque", curto: "Estoque", icon: Warehouse },
-  { to: "/simulador-decisao", label: "Simulador", curto: "Simular", icon: Calculator },
+  { id: "simulador", to: "#simulador", label: "Simulador", curto: "Simular", icon: Calculator, tipo: "grupo" },
+  { to: "/simulador-decisao", label: "Nova simulação", curto: "Nova", icon: Calculator, grupo: "simulador" },
   { to: "/ficha", label: "Ficha bancária", curto: "Ficha", icon: FileText },
   { to: "/leads", label: "Leads", curto: "Leads", icon: ClipboardList },
 ];
@@ -20,6 +21,8 @@ export function itensNav(papel) {
     extra.push({ to: "/vendas", label: "Vendidos", curto: "Vendidos", icon: BadgeDollarSign });
   if (["admin_master", "proprietario", "gerente"].includes(papel))
     extra.push({ to: "/catalogo-publico", label: "Catálogo público", curto: "Catálogo", icon: Store });
+  if (["admin_master", "proprietario", "gerente"].includes(papel))
+    extra.push({ to: "/simulacoes", label: "Simulações salvas", curto: "Salvas", icon: ScrollText, grupo: "simulador" });
   if (["admin_master", "proprietario", "gerente"].includes(papel))
     extra.push({ to: "/custos", label: "Custos", curto: "Custos", icon: Wallet });
   if (["admin_master", "proprietario"].includes(papel))
