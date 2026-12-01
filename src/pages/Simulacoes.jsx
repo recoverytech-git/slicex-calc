@@ -163,31 +163,100 @@ export default function Simulacoes() {
           </section>
         </main>
 
-        {aberta && (
-          <div role="dialog" aria-label="Detalhes da simulação" onClick={(e) => { if (e.target === e.currentTarget) setAberta(null); }}
-            style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(15,23,42,.45)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
-            <div className="db-card" style={{ width: "100%", maxWidth: 760, maxHeight: "90vh", overflow: "auto" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-                <div><div className="db-eyebrow">Simulação de {dataHora(aberta.criado_em)}</div><div className="db-h3" style={{ fontFamily: "ui-monospace, monospace" }}>{aberta.placa}</div></div>
-                <button type="button" className="sm-btn" onClick={() => setAberta(null)} aria-label="Fechar"><X size={14} /></button>
+        {aberta && (() => {
+          const d = aberta.dados || {};
+          const inp = d.inputs || { fipe: d.fipe, compra: d.compra, pretendido: d.pretendido, custos: d.custos, tipoCapital: d.tipoCapital, entrada: d.entrada, taxa: d.taxa, meses: d.meses, sistema: d.sistema };
+          const res = d.resultados || null;
+          const pct = (x) => (x == null || Number.isNaN(x) ? "—" : `${Number(x).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}%`);
+          const linha = (rot, val, cor) => (
+            <div key={rot} style={{ display: "flex", justifyContent: "space-between", padding: "8px 0", borderBottom: "1px solid #f1f5f9", fontSize: 13 }}>
+              <span style={{ color: "#64748b" }}>{rot}</span><strong style={{ color: cor || "#0f172a" }}>{val}</strong>
+            </div>
+          );
+          const projecao = (titulo, valorVenda, b) => {
+            if (!b) return null;
+            const mAv = valorVenda > 0 ? (b.avista.resultadoLiquido / valorVenda) * 100 : null;
+            const finRows = res?.financiado && b.comFin ? [
+              linha("Juros do financiamento", BRL(res.financiado.juros), "#b45309"),
+              linha("Investimento financiado", BRL(b.comFin.investimentoTotal)),
+              linha("Resultado líquido financiado", BRL(b.comFin.resultadoLiquido), b.comFin.resultadoLiquido < 0 ? "#b91c1c" : "#059669"),
+              linha("Margem financiada", pct(valorVenda > 0 ? (b.comFin.resultadoLiquido / valorVenda) * 100 : null)),
+            ] : [];
+            return (
+              <div className="db-card" style={{ padding: 16 }}>
+                <div className="db-h3" style={{ fontSize: 14, marginBottom: 6 }}>{titulo} · venda de {BRL(valorVenda)}</div>
+                <div className="db-eyebrow" style={{ marginTop: 8 }}>Capital próprio (à vista)</div>
+                {linha("Investimento total", BRL(b.avista.investimentoTotal))}
+                {linha("Resultado líquido", BRL(b.avista.resultadoLiquido), b.avista.resultadoLiquido < 0 ? "#b91c1c" : "#059669")}
+                {linha("Margem", pct(mAv))}
+                {res?.financiado && <div className="db-eyebrow" style={{ marginTop: 10 }}>Financiado</div>}
+                {finRows}
+                <p style={{ margin: "10px 0 0", fontSize: 12, fontWeight: 700, color: "#2563eb" }}>
+                  Melhor opção: {b.melhor === "avista" ? "capital próprio" : "financiado"}{res?.financiado ? ` · diferença de ${BRL(Math.abs(b.diferenca))}` : ""}
+                </p>
               </div>
-              <div className="db-kgrid" style={{ marginBottom: 14 }}>
-                <div className="db-kpi"><span className="db-kpi-l">FIPE</span><div className="db-kpi-v">{BRL(aberta.dados?.fipe)}</div></div>
-                <div className="db-kpi"><span className="db-kpi-l">Compra</span><div className="db-kpi-v">{BRL(aberta.dados?.compra)}</div></div>
-                <div className="db-kpi"><span className="db-kpi-l">Pretendido</span><div className="db-kpi-v">{BRL(aberta.dados?.pretendido)}</div></div>
-              </div>
-              {aberta.observacoes && <p style={{ fontSize: 14, color: "var(--text)", whiteSpace: "pre-line" }}><strong>Observações:</strong> {aberta.observacoes}</p>}
-              {fotos.length > 0 && (
-                <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", marginTop: 12 }}>
-                  {fotos.map((u, i) => <img key={i} src={u} alt={`Foto ${i + 1}`} className="sm-foto" loading="lazy" />)}
+            );
+          };
+          return (
+            <div role="dialog" aria-label="Detalhes da simulação" onClick={(e) => { if (e.target === e.currentTarget) setAberta(null); }}
+              style={{ position: "fixed", inset: 0, zIndex: 80, background: "rgba(15,23,42,.45)", backdropFilter: "blur(4px)", display: "flex", alignItems: "center", justifyContent: "center", padding: 16 }}>
+              <div className="db-card" style={{ width: "100%", maxWidth: 920, maxHeight: "92vh", overflow: "auto" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 14, gap: 12 }}>
+                  <div>
+                    <div className="db-eyebrow">Simulação de {dataHora(aberta.criado_em)}{aberta.criado_por_nome ? ` · ${aberta.criado_por_nome}` : ""}</div>
+                    <div className="db-h3" style={{ fontFamily: "ui-monospace, monospace", fontSize: 20 }}>{aberta.placa}</div>
+                    <div className="db-sub2">KM {aberta.km ? Number(aberta.km).toLocaleString("pt-BR") : "—"}</div>
+                  </div>
+                  <button type="button" className="sm-btn" onClick={() => setAberta(null)} aria-label="Fechar"><X size={14} /></button>
                 </div>
-              )}
-              <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
-                <button type="button" className="sm-btn sm-del" onClick={() => excluir(aberta)}><Trash2 size={13} /> Excluir simulação</button>
+
+                <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", marginBottom: 14 }}>
+                  <div className="db-card" style={{ padding: 16 }}>
+                    <div className="db-h3" style={{ fontSize: 14, marginBottom: 6 }}>Valores da operação</div>
+                    {linha("Valor FIPE", BRL(inp.fipe))}
+                    {linha("Valor de compra", BRL(inp.compra))}
+                    {linha("Valor de venda pretendido", BRL(inp.pretendido))}
+                    {linha("Custos adicionais", BRL(inp.custos))}
+                    {linha("Tipo de capital", inp.tipoCapital || "—")}
+                    {inp.tipoCapital === "Financiamento" && <>
+                      {linha("Valor financiado", BRL(inp.valorFinanciado ?? inp.compra))}
+                      {linha("Entrada", BRL(inp.entrada))}
+                      {linha("Taxa mensal", pct(inp.taxa))}
+                      {linha("Parcelas", `${inp.meses ?? "—"} meses`)}
+                      {linha("Sistema", inp.sistema || "—")}
+                    </>}
+                  </div>
+                  <div className="db-card" style={{ padding: 16 }}>
+                    <div className="db-h3" style={{ fontSize: 14, marginBottom: 6 }}>Observações</div>
+                    <p style={{ fontSize: 14, color: "#0f172a", whiteSpace: "pre-line", margin: 0 }}>{aberta.observacoes || "Sem observações."}</p>
+                  </div>
+                </div>
+
+                {res ? (
+                  <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", marginBottom: 14 }}>
+                    {projecao("Venda pela FIPE", inp.fipe, res.pelaFipe)}
+                    {projecao("Venda pelo valor pretendido", inp.pretendido, res.pelaPretendido)}
+                  </div>
+                ) : (
+                  <p className="db-note" style={{ marginBottom: 14 }}>Esta simulação foi salva antes do detalhamento completo. Mostramos apenas o resumo guardado.</p>
+                )}
+
+                {fotos.length > 0 && (
+                  <>
+                    <div className="db-h3" style={{ fontSize: 14, marginBottom: 8 }}>Fotos ({fotos.length})</div>
+                    <div style={{ display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))" }}>
+                      {fotos.map((u, i) => <img key={i} src={u} alt={`Foto ${i + 1}`} className="sm-foto" loading="lazy" />)}
+                    </div>
+                  </>
+                )}
+
+                <div style={{ display: "flex", justifyContent: "flex-end", marginTop: 16 }}>
+                  <button type="button" className="sm-btn sm-del" onClick={() => excluir(aberta)}><Trash2 size={13} /> Excluir simulação</button>
+                </div>
               </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
       </div>
     </PageTransition>
   );

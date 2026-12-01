@@ -42,7 +42,7 @@ export async function verificarPlaca(placa) {
   return { data, error };
 }
 
-/** Salva a simulação. Só dados do veículo: placa, quilometragem, observações, fotos e a simulação. */
+/** Salva a simulação completa. Fotos são enviadas antes, e a simulação já é gravada com a lista de fotos. */
 export async function salvarSimulacao({ perfil, placa, km, observacoes, dados, arquivos }) {
   if (!supabaseConfigurado) return { error: { message: "Banco não configurado." } };
   if (!perfil?.organizacao_id) return { error: { message: "Sua conta não está vinculada a uma organização." } };
@@ -52,12 +52,6 @@ export async function salvarSimulacao({ perfil, placa, km, observacoes, dados, a
 
   const org = perfil.organizacao_id;
   const id = crypto.randomUUID();
-  const ins = await supabase.from("simulacoes_veiculo").insert({
-    id, organizacao_id: org, placa: normalizarPlaca(placa), km: km || null,
-    observacoes: observacoes?.trim() || null, dados, fotos: [], criado_por: perfil.id, criado_por_nome: perfil.nome ?? null,
-  });
-  if (ins.error) return { error: ins.error };
-
   const caminhos = [];
   for (let i = 0; i < arquivos.length; i++) {
     const file = await comprimirFoto(arquivos[i]);
@@ -65,14 +59,18 @@ export async function salvarSimulacao({ perfil, placa, km, observacoes, dados, a
     const up = await supabase.storage.from(BUCKET_SIM).upload(caminho, file, { contentType: file.type, upsert: false });
     if (up.error) {
       if (caminhos.length) await supabase.storage.from(BUCKET_SIM).remove(caminhos);
-      await supabase.from("simulacoes_veiculo").delete().eq("id", id);
       return { error: up.error };
     }
     caminhos.push(caminho);
   }
-  if (caminhos.length) {
-    const upd = await supabase.from("simulacoes_veiculo").update({ fotos: caminhos }).eq("id", id);
-    if (upd.error) return { error: upd.error };
+  const ins = await supabase.from("simulacoes_veiculo").insert({
+    id, organizacao_id: org, placa: normalizarPlaca(placa), km: km || null,
+    observacoes: observacoes?.trim() || null, dados, fotos: caminhos,
+    criado_por: perfil.id, criado_por_nome: perfil.nome ?? null,
+  });
+  if (ins.error) {
+    if (caminhos.length) await supabase.storage.from(BUCKET_SIM).remove(caminhos);
+    return { error: ins.error };
   }
   return { id };
 }

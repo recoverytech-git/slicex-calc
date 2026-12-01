@@ -132,10 +132,14 @@ export default function SimuladorDecisao() {
   const salvar = async () => {
     setSalvando(true); setMsgSalvar(null);
     const dados = {
-      fipe: num("fipe"), compra: num("compra"), pretendido: num("pretendido"), custos: num("custos"),
-      tipoCapital: v.tipoCapital, valorFinanciado: num("compra"), entrada: num("entrada"), taxa: num("taxa"), meses: num("meses"), sistema: v.sistema,
-      melhorFipe: r.pelaFipe.melhor, melhorPretendido: r.pelaPretendido.melhor,
-      lucroAvistaPretendido: r.pelaPretendido.avista.resultadoLiquido, lucroFinanciadoPretendido: r.pelaPretendido.comFin.resultadoLiquido,
+      // resumo (para a lista) + simulação completa (para o detalhe, igual à tela do Simulador)
+      fipe: num("fipe"), compra: num("compra"), pretendido: num("pretendido"), melhorPretendido: r.pelaPretendido.melhor,
+      inputs: {
+        fipe: num("fipe"), compra: num("compra"), pretendido: num("pretendido"), custos: num("custos"),
+        tipoCapital: v.tipoCapital, valorFinanciado: v.tipoCapital === "Financiamento" ? num("compra") : 0,
+        entrada: num("entrada"), taxa: num("taxa"), meses: num("meses"), sistema: v.sistema,
+      },
+      resultados: { pelaFipe: r.pelaFipe, pelaPretendido: r.pelaPretendido, financiado: r.financiado },
     };
     const { error } = await salvarSimulacao({ perfil, placa: placaN, km: kmNum, observacoes: v.observacoes, dados, arquivos });
     setSalvando(false);
