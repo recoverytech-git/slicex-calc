@@ -7,7 +7,7 @@ import { supabase, supabaseConfigurado } from "./supabase";
  */
 const SEM_BANCO = { error: { message: "Banco de dados não configurado. Nada foi salvo." } };
 const COLUNAS_GESTAO = "id, modelo, placa, renavam, chassi, ano_fabricacao, ano_modelo, cor, quilometragem, status, preco_venda_pretendido, criado_em, valor_fipe";
-const COLUNAS_VENDEDOR = "id, modelo, ano_modelo, quilometragem, status, preco_venda_pretendido";
+const COLUNAS_VENDEDOR = "id, modelo, placa, cor, ano_fabricacao, ano_modelo, quilometragem, status, preco_venda_pretendido, valor_fipe, combustivel, cambio";
 
 export const normalizar = (s) => String(s ?? "").replace(/[\s.-]/g, "").toUpperCase();
 
