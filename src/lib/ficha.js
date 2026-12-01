@@ -15,7 +15,7 @@ export const SECOES = [
   { titulo: "2. Dados financeiros e ocupacionais", campos: [
     ["empresa", "Nome da empresa"], ["admissao", "Data de admissão"], ["profissao", "Profissão"], ["regime", "Regime contratual"],
     ["cargo", "Cargo"], ["renda", "Renda", "money"], ["renda_adicional", "Renda adicional", "money"],
-    ["contato_empresa", "Contato da empresa"], ["consulta_scr", "Autoriza consulta bancária (SCR / Bacen)", "bool"],
+    ["contato_empresa", "Contato da empresa", "tel"], ["consulta_scr", "Autoriza consulta bancária (SCR / Bacen)", "bool"],
     ["ref_emp_nome", "Referência comercial - Nome"], ["ref_emp_tel", "Referência comercial - Telefone / WhatsApp", "tel"],
   ]},
   { titulo: "3. Dados do veículo", campos: [
@@ -90,42 +90,98 @@ export function gerarPdf(registros, jsPDF, autoTable, logo = null, opts = {}) {
 }
 
 /** PNG de uma ficha, desenhado em canvas (sem depender de biblioteca externa). */
-export function gerarPngBlob(registro) {
-  const secoes = linhasFicha(registro.dados ?? {});
-  const W = 1000, pad = 48, linhaH = 30, tituloH = 46;
-  const H = 150 + secoes.reduce((s, sec) => s + tituloH + sec.linhas.length * linhaH + 24, 0) + 30;
+// Quebra o texto em linhas que cabem na largura dada
+function quebrarTexto(g, texto, maxW, fonte) {
+  g.font = fonte;
+  const palavras = String(texto ?? "").split(" ");
+  const linhas = [];
+  let atual = "";
+  for (const p of palavras) {
+    const t = atual ? `${atual} ${p}` : p;
+    if (g.measureText(t).width <= maxW) atual = t;
+    else { if (atual) linhas.push(atual); atual = p; }
+  }
+  if (atual || !linhas.length) linhas.push(atual);
+  return linhas;
+}
+
+/**
+ * PNG da ficha com o mesmo layout do PDF: logomarca, cabeçalho, seções e tabelas.
+ * opts: { logo, financeiro, emitido } (mesmas regras de acesso do PDF).
+ */
+export async function gerarPngBlob(registro, opts = {}) {
+  const financeiro = opts.financeiro !== false;
+  const logo = opts.logo || null;
+  const W = 1240, pad = 56, colRot = 520, colVal = 620;
+  const F_TIT = "700 40px Inter, Helvetica, Arial, sans-serif";
+  const F_SUB = "400 24px Inter, Helvetica, Arial, sans-serif";
+  const F_SEC = "700 24px Inter, Helvetica, Arial, sans-serif";
+  const F_ROT = "500 22px Inter, Helvetica, Arial, sans-serif";
+  const F_VAL = "600 22px Inter, Helvetica, Arial, sans-serif";
+  const cpfTxt = financeiro ? (registro.cpf ? formatarCPF(registro.cpf) : "—") : mascararCpf(registro.cpf);
+  const secoes = linhasFicha(registro.dados ?? {})
+    .filter((s) => financeiro || !s.titulo.startsWith("2."))
+    .map((s) => ({
+      titulo: s.titulo,
+      linhas: s.linhas.map(([k, v]) => {
+        const valor = financeiro ? v : (/cpf/i.test(k) ? mascararCpf(v) : v);
+        return [k, String(valor ?? "—")];
+      }),
+    }));
   const c = document.createElement("canvas");
-  c.width = W;
-  c.height = H;
   const g = c.getContext("2d");
-  g.fillStyle = "#0E1A2E";
-  g.fillRect(0, 0, W, H);
-  g.fillStyle = "#ffffff";
-  g.font = "bold 30px sans-serif";
-  g.fillText("CALCULA.CAR · Ficha financeira", pad, 64);
-  g.fillStyle = "#9198A1";
-  g.font = "18px sans-serif";
-  g.fillText(`${registro.nome || ""}  ·  CPF ${registro.cpf ? formatarCPF(registro.cpf) : "-"}`, pad, 100);
-  let y = 140;
-  secoes.forEach((sec) => {
-    g.fillStyle = "#4493F8";
-    g.font = "bold 20px sans-serif";
-    g.fillText(sec.titulo, pad, y + 26);
-    y += tituloH;
-    sec.linhas.forEach(([rotulo, valor]) => {
-      g.fillStyle = "#9198A1";
-      g.font = "16px sans-serif";
-      g.textAlign = "left";
-      g.fillText(rotulo, pad, y + 20);
-      g.fillStyle = "#ffffff";
-      g.font = "bold 16px sans-serif";
-      g.textAlign = "right";
-      g.fillText(valor, W - pad, y + 20);
-      y += linhaH;
+  // medir alturas
+  const HEAD_H = 150, SEC_H = 64, THEAD_H = 46, LINHA_MIN = 44, GAP = 28, FOOT_H = 90;
+  const medidas = secoes.map((s) => ({
+    ...s,
+    linhas: s.linhas.map(([k, v]) => {
+      const rot = quebrarTexto(g, k, colRot - 28, F_ROT);
+      const val = quebrarTexto(g, v, colVal - 28, F_VAL);
+      const n = Math.max(rot.length, val.length);
+      return { rot, val, h: Math.max(LINHA_MIN, n * 30 + 14) };
+    }),
+  }));
+  const H = HEAD_H + medidas.reduce((t, s) => t + SEC_H + THEAD_H + s.linhas.reduce((u, l) => u + l.h, 0) + GAP, 0) + FOOT_H;
+  c.width = W; c.height = H;
+  // fundo e cabeçalho
+  g.fillStyle = "#ffffff"; g.fillRect(0, 0, W, H);
+  if (logo?.data) {
+    const h = 52, w = Math.min(130, h * (logo.ratio || 1));
+    await new Promise((resolve) => { const im = new Image(); im.onload = () => { g.drawImage(im, pad, 34, w, h); resolve(); }; im.onerror = resolve; im.src = logo.data; });
+  }
+  const tx = pad + (logo ? Math.min(130, 52 * (logo.ratio || 1)) : 0) + 28;
+  g.fillStyle = "#E2E8F0"; g.fillRect(tx - 14, 30, 2, 60);
+  g.fillStyle = "#0E1A2E"; g.font = F_TIT; g.fillText("Ficha financeira", tx, 72);
+  g.fillStyle = "#64748B"; g.font = F_SUB; g.fillText(`${registro.nome || "Sem nome"} · CPF ${cpfTxt}`, tx, 110);
+  g.textAlign = "right"; g.font = "400 20px Inter, Helvetica, Arial, sans-serif";
+  g.fillText(opts.emitido || `Emitido em ${new Date().toLocaleString("pt-BR")}`, W - pad, 72);
+  g.textAlign = "left";
+  g.fillStyle = "#2563EB"; g.fillRect(0, HEAD_H - 16, W, 4);
+  // seções e tabelas
+  let y = HEAD_H;
+  medidas.forEach((s) => {
+    g.fillStyle = "#2563EB"; g.fillRect(pad, y + 16, 6, 22);
+    g.fillStyle = "#0E1A2E"; g.font = F_SEC; g.fillText(s.titulo.toUpperCase(), pad + 18, y + 36);
+    y += SEC_H;
+    g.fillStyle = "#2563EB"; g.fillRect(pad, y, colRot + colVal, THEAD_H);
+    g.fillStyle = "#ffffff"; g.font = F_SEC; g.fillText("Campo", pad + 14, y + 31); g.fillText("Informação", pad + colRot + 14, y + 31);
+    y += THEAD_H;
+    s.linhas.forEach((l, idx) => {
+      g.fillStyle = idx % 2 ? "#F8FAFC" : "#ffffff"; g.fillRect(pad, y, colRot + colVal, l.h);
+      g.strokeStyle = "#E2E8F0"; g.lineWidth = 1; g.strokeRect(pad, y, colRot + colVal, l.h);
+      g.fillStyle = "#64748B"; g.font = F_ROT;
+      l.rot.forEach((t, k) => g.fillText(t, pad + 14, y + 30 + k * 30));
+      g.fillStyle = "#1E293B"; g.font = F_VAL;
+      l.val.forEach((t, k) => g.fillText(t, pad + colRot + 14, y + 30 + k * 30));
+      y += l.h;
     });
-    y += 24;
+    y += GAP;
   });
-  return new Promise((resolve) => c.toBlob(resolve, "image/png"));
+  // rodapé
+  g.strokeStyle = "#E2E8F0"; g.beginPath(); g.moveTo(pad, H - 60); g.lineTo(W - pad, H - 60); g.stroke();
+  g.fillStyle = "#64748B"; g.font = "400 18px Inter, Helvetica, Arial, sans-serif";
+  g.fillText("Calcula.car · Ficha financeira · dados confidenciais", pad, H - 28);
+  return await new Promise((resolve) => c.toBlob(resolve, "image/png"));
 }
 
 /** Linha plana para Excel: uma coluna por campo da ficha. */

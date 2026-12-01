@@ -71,6 +71,7 @@ export default function CalculaCarNovo() {
   const [entradaStr, setEntradaStr] = useRascunho("cc.entradaStr", "");
   const [taxaStr, setTaxaStr] = useRascunho("cc.taxaStr", "");
   const [mesesStr, setMesesStr] = useRascunho("cc.mesesStr", "");
+  useEffectCn(() => { if (tipoCapital === "Financiamento") setValorBemStr(compraStr); }, [compraStr, tipoCapital]);
   const [sistema, setSistema] = useRascunho("cc.sistema", "Price");
   const [tab, setTab] = useState("grafico");
 
@@ -471,7 +472,7 @@ export default function CalculaCarNovo() {
 <polyline points="20 6 9 17 4 12" />
 </svg></span>}</div><p className={`text-xs font-medium ${tipoCapital === "Próprio" ? "text-brand-700" : "text-slate-500"}`}>Compra realizada com recursos próprios</p></div></button>
 
-<button type="button" onClick={() => setTipoCapital("Financiamento")} className={tipoCapital === "Financiamento" ? "group relative flex items-center gap-4 rounded-xl border-2 border-brand-600 bg-gradient-to-br from-brand-50/60 to-blue-50/30 p-4 text-left shadow-sm shadow-brand-500/10 ring-2 ring-brand-500/20 transition-all duration-300 hover:-translate-y-0.5 focus:outline-none" : "group relative flex items-center gap-4 rounded-xl border border-slate-200/90 p-4 text-left transition-all duration-300 hover:border-slate-300 hover:bg-slate-50/70 hover:shadow-sm hover:-translate-y-0.5 focus:outline-none"}><div className={tipoCapital === "Financiamento" ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/30" : "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 shadow-sm"}><svg className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
+<button type="button" onClick={() => { setTipoCapital("Financiamento"); setValorBemStr(compraStr); setTaxaStr("3.9"); setMesesStr("1"); }} className={tipoCapital === "Financiamento" ? "group relative flex items-center gap-4 rounded-xl border-2 border-brand-600 bg-gradient-to-br from-brand-50/60 to-blue-50/30 p-4 text-left shadow-sm shadow-brand-500/10 ring-2 ring-brand-500/20 transition-all duration-300 hover:-translate-y-0.5 focus:outline-none" : "group relative flex items-center gap-4 rounded-xl border border-slate-200/90 p-4 text-left transition-all duration-300 hover:border-slate-300 hover:bg-slate-50/70 hover:shadow-sm hover:-translate-y-0.5 focus:outline-none"}><div className={tipoCapital === "Financiamento" ? "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white shadow-md shadow-brand-600/30" : "flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-500 shadow-sm"}><svg className="h-5 w-5" fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" viewBox="0 0 24 24">
 <line x1="3" x2="21" y1="21" y2="21" />
 <line x1="3" x2="21" y1="10" y2="10" />
 <polyline points="5 6 12 3 19 6" />

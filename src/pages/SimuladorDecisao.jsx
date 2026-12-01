@@ -51,11 +51,11 @@ const CSS = `
 .sd-empty{text-align:center;color:#64748b;font-size:14px;padding:28px 12px}
 `;
 
-function Campo({ rotulo, value, onChange, inputMode = "decimal", placeholder }) {
+function Campo({ rotulo, value, onChange, inputMode = "decimal", placeholder, readOnly = false }) {
   return (
     <div>
       <label className="sd-label">{rotulo}</label>
-      <input className="sd-input" inputMode={inputMode} value={value} onChange={onChange} placeholder={placeholder} />
+      <input className="sd-input" inputMode={inputMode} value={value} onChange={onChange} placeholder={placeholder} readOnly={readOnly} style={readOnly ? { background: "#f1f5f9", color: "#475569", cursor: "not-allowed" } : undefined} />
     </div>
   );
 }
@@ -72,13 +72,13 @@ function Seletor({ rotulo, value, onChange, opcoes }) {
 }
 
 export default function SimuladorDecisao() {
-  const [v, setV] = useRascunho("simulador.form", { fipe: "", compra: "", pretendido: "", custos: "", tipoCapital: "Próprio", valorFinanciado: "", entrada: "", taxa: "3.9", meses: "48", sistema: "Price" });
+  const [v, setV] = useRascunho("simulador.form", { fipe: "", compra: "", pretendido: "", custos: "", tipoCapital: "Próprio", valorFinanciado: "", entrada: "", taxa: "3.9", meses: "1", sistema: "Price" });
   const num = (k) => { const x = parseMoeda(v[k]); return Number.isFinite(x) ? x : 0; };
   const set = (k) => (e) => setV({ ...v, [k]: e.target.value });
   const setMoeda = (k) => (e) => setV({ ...v, [k]: mascararReais(e.target.value).exibicao });
   const r = useMemo(() => simularDecisao({
     fipe: num("fipe"), compra: num("compra"), pretendido: num("pretendido"), custos: num("custos"),
-    tipoCapital: v.tipoCapital, valorFinanciado: num("valorFinanciado"), entrada: num("entrada"),
+    tipoCapital: v.tipoCapital, valorFinanciado: num("compra"), entrada: num("entrada"),
     taxa: num("taxa"), meses: num("meses"), sistema: v.sistema,
   }), [v]);
   const temValores = num("compra") > 0 && (num("fipe") > 0 || num("pretendido") > 0);
@@ -90,7 +90,7 @@ export default function SimuladorDecisao() {
       ["Custos adicionais", BRL(num("custos"))],
       ["Tipo de capital", v.tipoCapital],
       ...(v.tipoCapital === "Financiamento" ? [
-        ["Valor financiado", BRL(num("valorFinanciado"))],
+        ["Valor financiado", BRL(num("compra"))],
         ["Entrada", BRL(num("entrada"))],
         ["Taxa mensal", PCT(num("taxa"))],
         ["Parcelas", `${num("meses")}x (${v.sistema})`],
@@ -181,7 +181,7 @@ export default function SimuladorDecisao() {
               <Campo rotulo="Valor de compra (R$)" value={mascararReais(v.compra).exibicao} onChange={setMoeda("compra")} />
               <Campo rotulo="Valor pretendido (R$)" value={mascararReais(v.pretendido).exibicao} onChange={setMoeda("pretendido")} />
               <Campo rotulo="Custos adicionais (R$)" value={mascararReais(v.custos).exibicao} onChange={setMoeda("custos")} />
-              <Seletor rotulo="Tipo de capital" value={v.tipoCapital} onChange={set("tipoCapital")} opcoes={["Próprio", "Financiamento"]} />
+              <Seletor rotulo="Tipo de capital" value={v.tipoCapital} onChange={(e) => { const t = e.target.value; setV((p) => ({ ...p, tipoCapital: t, ...(t === "Financiamento" ? { taxa: "3.9", meses: "1" } : {}) })); }} opcoes={["Próprio", "Financiamento"]} />
             </div>
 
             {financiando && (
@@ -194,7 +194,7 @@ export default function SimuladorDecisao() {
                   </div>
                 </div>
                 <div className="sd-row sd-row-5">
-                  <Campo rotulo="Valor financiado (R$)" value={mascararReais(v.valorFinanciado).exibicao} onChange={setMoeda("valorFinanciado")} />
+                  <Campo rotulo="Valor financiado (R$) · igual ao valor de compra" value={mascararReais(v.compra).exibicao} onChange={() => {}} readOnly />
                   <Campo rotulo="Entrada (R$)" value={mascararReais(v.entrada).exibicao} onChange={setMoeda("entrada")} />
                   <Campo rotulo="Taxa mensal (%)" value={v.taxa} onChange={set("taxa")} />
                   <Campo rotulo="Parcelas (meses)" value={v.meses} onChange={set("meses")} inputMode="numeric" />

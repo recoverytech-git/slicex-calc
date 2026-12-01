@@ -95,7 +95,7 @@ export default function Leads() {
     setOcupado(true);
     try {
       for (const l of alvo()) {
-        const blob = await gerarPngBlob(l);
+        const blob = await gerarPngBlob(l, { logo: await carregarLogo(logoPadrao), financeiro: podeFinanceiro(perfil?.papel), emitido: emitidoPor(perfil) });
         baixar(URL.createObjectURL(blob), nomeArquivo(l, "png"));
         await new Promise((r) => setTimeout(r, 250));
       }
@@ -169,8 +169,8 @@ export default function Leads() {
               <input className="db-input" value={busca} onChange={(e) => setBusca(e.target.value)} placeholder="Ex.: Maria ou 123.456.789-00" aria-label="Buscar por nome ou CPF" />
             </div>
             <div className="ld-acoes">
-              <button type="button" className="db-btn-sec" onClick={exportarPdf} disabled={ocupado}><FileDown size={15} /> PDF</button>
-              <button type="button" className="db-btn-sec" onClick={exportarPng} disabled={ocupado}><ImageIcon size={15} /> PNG</button>
+              <button type="button" className="db-btn-sec" onClick={exportarPdf} disabled={ocupado}><FileDown size={15} /> PDF ({alvo().length})</button>
+              <button type="button" className="db-btn-sec" onClick={exportarPng} disabled={ocupado}><ImageIcon size={15} /> PNG ({alvo().length})</button>
               <button type="button" className="db-btn-sec" onClick={exportarExcel} disabled={ocupado}><FileSpreadsheet size={15} /> Excel</button>
               {souAdmin && (
                 <button type="button" className="db-btn-sec ld-danger" onClick={excluirSelecionados} disabled={ocupado || !selecao.length}>

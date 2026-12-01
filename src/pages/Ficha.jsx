@@ -202,7 +202,7 @@ export default function Ficha() {
   };
 
   const exportarPng = async () => {
-    const blob = await gerarPngBlob(registro());
+    const blob = await gerarPngBlob(registro(), { logo: await carregarLogo(logoPadrao), financeiro: podeFinanceiro(papel), emitido: emitidoPor(perfil) });
     baixar(URL.createObjectURL(blob), nomeArquivo(registro(), "png"));
   };
 
