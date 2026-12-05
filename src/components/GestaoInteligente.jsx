@@ -1,3 +1,4 @@
+import { jurosContratoNoCapital } from "../lib/juros";
 import { useEffect, useMemo, useState } from "react";
 import { Target, BellRing, Percent } from "lucide-react";
 import DbCabeca from "./DbCabeca";
@@ -51,6 +52,7 @@ export default function GestaoInteligente() {
     const cu = {};
     dados.custos.forEach((x) => { cu[x.veiculo_id] = (cu[x.veiculo_id] || 0) + Number(x.valor || 0); });
     const fi = Object.fromEntries(dados.fin.map((x) => [x.veiculo_id, Number(x.total_juros || 0)]));
+    const cc = Object.fromEntries(dados.fin.map((x) => [x.veiculo_id, jurosContratoNoCapital(x)]));
     const fp = Object.fromEntries(dados.fin.map((x) => [x.veiculo_id, Number(x.quantidade_parcelas || 1) === 1]));
     const anoPorId = Object.fromEntries(dados.veiculos.map((x) => [x.id, x.ano_modelo]));
     const potPorId = Object.fromEntries(dados.veiculos.map((x) => [x.id, x.potencia_motor]));
@@ -58,7 +60,7 @@ export default function GestaoInteligente() {
     return dados.veiculos.filter((v) => v.status !== "vendido").map((v) => {
       const m = mm[v.id] || {};
       const jd = Number(m.juros_diario_acumulado || 0);
-      const capital = Number(v.preco_compra || 0) + (cu[v.id] || 0) + (fi[v.id] || 0) + jd;
+      const capital = Number(v.preco_compra || 0) + (cu[v.id] || 0) + (cc[v.id] || 0) + jd;
       const pret = Number(v.preco_venda_pretendido || 0);
       const dias = Number(m.dias_em_estoque || 0);
       return {

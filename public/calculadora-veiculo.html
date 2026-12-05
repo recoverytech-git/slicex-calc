@@ -502,8 +502,8 @@
     const inicio = new Date(String(v.data_aquisicao || v.criado_em || '').slice(0, 10) + 'T00:00:00');
     const fim = venda ? new Date(venda.data_venda) : new Date();
     const dias = Math.max(0, Math.floor((fim - inicio) / 86400000));
-    const cobrados = Math.max(0, dias - 30);
-    return { aplica: true, motivo: 'Aplicável: financiamento de 1 parcela. Do dia 31 em diante, o juros do mês é cobrado dia a dia (juros do mês ÷ 30).', jm, diario, dias, cobrados, acumulado: cobrados * diario, fimLabel: venda ? `até a venda (${new Date(venda.data_venda).toLocaleDateString('pt-BR')})` : 'até hoje' };
+    const cobrados = dias;
+    return { aplica: true, motivo: 'Aplicável: financiamento de 1 parcela. Desde o 1º dia, o juros do mês é apropriado dia a dia (juros do mês ÷ 30).', jm, diario, dias, cobrados, acumulado: cobrados * diario, fimLabel: venda ? `até a venda (${new Date(venda.data_venda).toLocaleDateString('pt-BR')})` : 'até hoje' };
   };
   function render() {
     if (!D) return;
@@ -537,7 +537,7 @@
       const box = modelo.cloneNode(true);
       box.id = 'juros-regra';
       const icone = $('.material-symbols-outlined', box); if (icone) icone.textContent = 'percent';
-      const titulo = $('h2', box); if (titulo) titulo.textContent = 'Juros após o 30º dia';
+      const titulo = $('h2', box); if (titulo) titulo.textContent = 'Juros diários acumulados';
       const botao = $('button', box); if (botao) botao.remove();
       const grade = $('.grid', box);
       if (!grade) return;
@@ -553,7 +553,7 @@
           : linha('Juros do mês (financiamento)', brl(r.jm))
             + linha('Juros diário (juros do mês ÷ 30)', brl(r.jm / 30))
             + linha(`Dias desde a aquisição (${r.fimLabel})`, String(r.dias))
-            + linha('Dias cobrados após o dia 30', String(r.cobrados))
+            + linha('Dias cobrados (desde o dia 1)', String(r.cobrados))
             + linha('Juros diário acumulado', brl(r.acumulado), 'text-primary font-bold')
             + linha('Total de juros considerado', brl(r.total), 'text-primary font-bold');
       resul.parentNode.insertBefore(box, resul);

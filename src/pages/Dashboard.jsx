@@ -1,3 +1,4 @@
+import { jurosContratoNoCapital } from "../lib/juros";
 import { DB_CSS } from "../components/dbEstilos";
 import Estoque from "./Estoque";
 import BotaoInstalar from "../components/BotaoInstalar";
@@ -100,7 +101,7 @@ export default function Dashboard() {
       supabase.from("v_vendas_resultado").select("data_venda, modelo, placa, valor_venda, despesas_venda, descontos, juros_total, investimento_total, resultado_final, preco_venda_pretendido"),
       supabase.from("veiculo_custos").select("veiculo_id, valor"),
       supabase.from("v_estoque_metricas").select("veiculo_id, dias_em_estoque, juros_diario_acumulado"),
-      supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros"),
+      supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros, quantidade_parcelas"),
     ]).then(([v, s, c, j, f]) => {
       setFinEst(f.data ?? []);
       setCustos(c.data ?? []);
@@ -126,7 +127,7 @@ export default function Dashboard() {
   const emEstoque = veiculos.filter((v) => v.status !== "vendido");
   const custosPorVeiculo = {};
   custos.forEach((c) => { custosPorVeiculo[c.veiculo_id] = (custosPorVeiculo[c.veiculo_id] || 0) + Number(c.valor ?? 0); });
-  finEst.forEach((f) => { custosPorVeiculo[f.veiculo_id] = (custosPorVeiculo[f.veiculo_id] || 0) + Number(f.total_juros ?? 0); });
+  finEst.forEach((f) => { custosPorVeiculo[f.veiculo_id] = (custosPorVeiculo[f.veiculo_id] || 0) + jurosContratoNoCapital(f); });
   jurosEst.forEach((j) => { custosPorVeiculo[j.veiculo_id] = (custosPorVeiculo[j.veiculo_id] || 0) + Number(j.juros_diario_acumulado ?? 0); });
   const totalCustosEstoque = emEstoque.reduce((s, v) => s + (custosPorVeiculo[v.id] || 0), 0);
   // Capital investido = valor de compra + custos adicionais de todo o estoque
@@ -155,7 +156,7 @@ export default function Dashboard() {
 
           <Secao icone={Target} titulo="Vendas" />
           <KpisVendidos />
-          <PainelPeriodo periodo={periodo} setPeriodo={setPeriodo} veiculos={veiculos} vendas={vendas} metricas={jurosEst} custos={[...custos, ...finEst.map((f) => ({ veiculo_id: f.veiculo_id, valor: f.total_juros }))]} />
+          <PainelPeriodo periodo={periodo} setPeriodo={setPeriodo} veiculos={veiculos} vendas={vendas} metricas={jurosEst} custos={[...custos, ...finEst.map((f) => ({ veiculo_id: f.veiculo_id, valor: jurosContratoNoCapital(f) }))]} />
           <JurosResumo jurosEst={jurosEst} vendas={vendas} periodo={periodo} />
 
           <Secao icone={BarChart3} titulo="Gestão" />

@@ -1,3 +1,4 @@
+import { jurosContratoNoCapital } from "../lib/juros";
 import { parseMoeda, mascararReais } from "../lib/moeda";
 import { useEffect, useMemo, useState } from "react";
 import { Wallet, Plus, Trash2, Target, TrendingUp, Car, AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -43,7 +44,7 @@ export default function Custos() {
       supabase.from("custos_config").select("meta_lucro_mensal").maybeSingle(),
       supabase.from("veiculos").select("id, status, modelo, placa, preco_compra, preco_venda_pretendido, valor_fipe"),
       supabase.from("veiculo_custos").select("veiculo_id, valor"),
-      supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros"),
+      supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros, quantidade_parcelas"),
       supabase.from("v_estoque_metricas").select("veiculo_id, juros_diario_acumulado"),
       supabase.from("v_vendas_resultado").select("data_venda, modelo, placa, valor_venda, resultado_final, juros_total").gte("data_venda", dataDias(360)).order("data_venda", { ascending: false }),
     ]);

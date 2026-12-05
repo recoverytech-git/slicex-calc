@@ -1,3 +1,4 @@
+import { jurosContratoNoCapital } from "../lib/juros";
 import { calcularResumo } from "../lib/calculos";
 // sem-rascunho: lista e resumo ficam no documento do design (iframe); os dados vem do banco pelo sistema
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -88,7 +89,7 @@ export default function Estoque() {
         capasP,
         naoVendedor ? supabase.from("veiculos").select("id, preco_compra, combustivel, cambio, cor").in("id", ids) : vazio,
         naoVendedor ? supabase.from("veiculo_custos").select("veiculo_id, valor").in("veiculo_id", ids) : vazio,
-        naoVendedor ? supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros").in("veiculo_id", ids) : vazio,
+        naoVendedor ? supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros, quantidade_parcelas").in("veiculo_id", ids) : vazio,
         naoVendedor ? supabase.from("v_estoque_metricas").select("veiculo_id, dias_em_estoque, juros_diario_acumulado").in("veiculo_id", ids) : vazio,
         ids.length ? supabase.from("veiculo_checklists").select("veiculo_id").in("veiculo_id", ids) : vazio,
       ]);
@@ -106,8 +107,8 @@ export default function Estoque() {
         custosAd[c.veiculo_id] = (custosAd[c.veiculo_id] || 0) + Number(c.valor || 0);
       }
       for (const f of fiRes.data ?? []) {
-        custos[f.veiculo_id] = (custos[f.veiculo_id] || 0) + Number(f.total_juros || 0);
-        finMap[f.veiculo_id] = (finMap[f.veiculo_id] || 0) + Number(f.total_juros || 0);
+        custos[f.veiculo_id] = (custos[f.veiculo_id] || 0) + jurosContratoNoCapital(f);
+        finMap[f.veiculo_id] = (finMap[f.veiculo_id] || 0) + jurosContratoNoCapital(f);
       }
       for (const m of mtRes.data ?? []) {
         metricas[m.veiculo_id] = m;

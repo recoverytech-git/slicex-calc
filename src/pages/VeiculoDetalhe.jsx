@@ -1,3 +1,4 @@
+import { jurosAcumuladoVeiculo } from "../lib/juros";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo, podeFinanceiro, emitidoPor } from "../lib/relatorioPdf";
 import { useEffect, useState } from "react";
@@ -273,7 +274,7 @@ export default function VeiculoDetalhe() {
   const diferenca = veiculo?.valor_fipe && veiculo?.preco_compra ? fipe - compra : null;
   const diferencaPct = diferenca != null && fipe ? (diferenca / fipe) * 100 : null;
   const totalCustos = custos.reduce((s, c) => s + Number(c.valor ?? 0), 0);
-  const totalJuros = financiamento ? Number(financiamento.total_juros ?? 0) : 0;
+  const totalJuros = financiamento ? jurosAcumuladoVeiculo({ jm: financiamento.total_juros, parcelas: financiamento.quantidade_parcelas, inicio: veiculo?.data_aquisicao || veiculo?.criado_em, fim: vendas[0]?.data_venda || new Date() }) : 0;
   const investimento = compra + totalCustos + totalJuros;
   const vendaAtual = vendas[0];
   const resultadoParcial = veiculo?.preco_venda_pretendido != null && veiculo?.preco_compra != null

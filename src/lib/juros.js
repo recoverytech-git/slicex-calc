@@ -68,3 +68,20 @@ export function validarDataVenda(dataVenda, aquisicao, hoje = new Date()) {
   if (aquisicao && inicioDoDia(dataVenda) < inicioDoDia(aquisicao)) return "A data da venda não pode ser anterior à data de aquisição.";
   return null;
 }
+
+
+// Juros do contrato que entra no capital.
+// Financiamento de 1 parcela: o capital usa o juros acumulado diário (não o contrato inteiro).
+// Demais financiamentos: juros do contrato.
+export const jurosContratoNoCapital = (f) =>
+  f && Number(f.quantidade_parcelas) === 1 ? 0 : Number(f?.total_juros || 0);
+
+// Juros acumulado do veículo: 1 parcela = juros do mês ÷ 30 × dias desde a aquisição (mesma regra das vendas).
+export function jurosAcumuladoVeiculo({ jm = 0, parcelas = 1, inicio, fim = new Date() } = {}) {
+  const juros = Number(jm) || 0;
+  if (Number(parcelas) !== 1) return juros;
+  if (!inicio) return juros;
+  const ini = new Date(String(inicio).slice(0, 10) + "T00:00:00");
+  const dias = Math.max(0, Math.floor((new Date(fim) - ini) / 86400000));
+  return (juros / 30) * dias;
+}

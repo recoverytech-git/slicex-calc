@@ -12,7 +12,7 @@ export default function JurosResumo({ jurosEst, vendas, periodo }) {
   const aberto = (jurosEst || []).reduce((a, m) => a + Number(m.juros_diario_acumulado || 0), 0);
   return (
     <section className="db-card">
-      <DbCabeca Icone={Coins} titulo="Juros de financiamento" sub="Juros após o 30º dia, separado do juros já realizado" />
+      <DbCabeca Icone={Coins} titulo="Juros de financiamento" sub="Juros diários acumulados, separado do juros já realizado" />
       <div className="db-grid-2">
         <div className="db-kpi">
           <div className="db-kpi-top"><span className="db-kpi-l">Em aberto no estoque</span><span className="db-kpi-ic"><Clock size={16} /></span></div>

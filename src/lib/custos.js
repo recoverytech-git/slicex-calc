@@ -1,3 +1,4 @@
+import { jurosContratoNoCapital } from "./juros";
 // Custos recorrentes do estoque, meta de lucro e indicadores.
 // Todos os valores sao reais: capital e resultado de cada veiculo (igual a tela Estoque) e resultado final das vendas.
 export const CATEGORIAS_CUSTO = ['Seguro', 'Pátio', 'Lavagem', 'Aluguel', 'Documentação', 'Outro'];
@@ -9,7 +10,7 @@ export function custoFixoMensal(custos) {
 // Capital e resultado de cada veiculo: capital = compra + custos adicionais + juros do financiamento + juros acumulado
 export function mapaCapital({ veiculos = [], custosVeic = [], fin = [], metricas = [] }) {
   const cv = {}; custosVeic.forEach((c) => { cv[c.veiculo_id] = (cv[c.veiculo_id] || 0) + Number(c.valor || 0); });
-  const ft = {}; fin.forEach((f) => { ft[f.veiculo_id] = (ft[f.veiculo_id] || 0) + Number(f.total_juros || 0); });
+  const ft = {}; fin.forEach((f) => { ft[f.veiculo_id] = (ft[f.veiculo_id] || 0) + jurosContratoNoCapital(f); });
   const jd = {}; metricas.forEach((m) => { jd[m.veiculo_id] = Number(m.juros_diario_acumulado || 0); });
   const out = {};
   for (const v of veiculos) {

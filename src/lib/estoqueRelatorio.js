@@ -34,7 +34,7 @@ export function buildEstoquePDF({ jsPDF, autoTable, itens, rotulos, logo, financ
         { rotulo: "C.E.T atual", valor: brl(soma(itens, "capital")), sub: "compra + custos + juros" },
         { rotulo: "Potencial FIPE", valor: brl(soma(itens, "fipe")), sub: "soma dos valores FIPE" },
         { rotulo: "Potencial pretendido", valor: brl(soma(itens, "pret")), sub: "soma dos valores pretendidos" },
-        { rotulo: "Juros em aberto", valor: brl(soma(itens, "jd")), sub: "juros acumulado após o 30º dia", cor: [180, 83, 9] },
+        { rotulo: "Juros em aberto", valor: brl(soma(itens, "jd")), sub: "juros diários acumulados", cor: [180, 83, 9] },
         { rotulo: "Margem projetada", valor: brl(soma(itens, "margem")), sub: "pretendido - C.E.T atual", cor: soma(itens, "margem") < 0 ? [185, 28, 28] : [5, 150, 105] },
       ])
     : cartoes(doc, y, [
