@@ -685,11 +685,13 @@
       if (perigo) (perigo.closest('section') || perigo.parentElement).style.display = 'none';
     }
     // Veiculo vendido: edicoes bloqueadas; so e permitido marcar como Retirado
-    document.body.classList.toggle('veiculo-vendido', !!D.vendido);
+    document.body.classList.toggle('veiculo-vendido', !!D.vendido && !D.editaVendido);
     if (D.vendido) {
-      $$('button').forEach(b => { if (/Editar/.test(b.textContent)) b.style.display = 'none'; });
       ['#btn-registrar-venda', '#btn-excluir-veiculo'].forEach(sel => { const el = $(sel); if (el) el.style.display = 'none'; });
-      $$('input,select,textarea').forEach(el => { if (!el.closest('#status-controle')) el.disabled = true; });
+      if (!D.editaVendido) {
+        $$('button').forEach(b => { if (/Editar/.test(b.textContent)) b.style.display = 'none'; });
+        $$('input,select,textarea').forEach(el => { if (!el.closest('#status-controle')) el.disabled = true; });
+      }
     }
 
     const sup = $('a[data-path="suporte-especializado"]');
@@ -899,7 +901,7 @@
 
   // Veiculo vendido: bloqueia cliques em controles de edicao (exceto status e exportacao)
   document.addEventListener('click', e => {
-    if (!D.vendido) return;
+    if (!D.vendido || D.editaVendido) return;
     const alvo = e.target.closest('button,[data-ck],[data-ck-group],[data-novo],[data-del-foto],[data-del-custo]');
     if (alvo && !alvo.closest('#status-controle') && !alvo.matches('[data-zoom],[data-path],#btn-export-pdf')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
