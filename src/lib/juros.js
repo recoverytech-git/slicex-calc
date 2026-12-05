@@ -25,12 +25,13 @@ export function diasEntre(inicio, fim) {
 }
 
 // Juros efetivo para N dias usados (J = juros do mes contratado)
+// Juros do período: juros do mês ÷ 30 por dia, desde o 1º dia (mesma regra das vendas).
 export function jurosPorDias(jm, dias) {
-  if (dias <= DIAS_PERIODO) return (jm * dias) / DIAS_PERIODO;
-  return jm + ((dias - DIAS_PERIODO) * jm) / DIAS_PERIODO;
+  return ((Number(jm) || 0) / DIAS_PERIODO) * Math.max(0, Number(dias) || 0);
 }
 
 // Calcula a regra completa. Com venda: usa a data da venda. Sem venda: conta ate hoje.
+// Regra completa. Com venda: conta até a data da venda. Sem venda: conta até hoje.
 export function regraJuros({ financiamento, aquisicao, venda, hoje = new Date() }) {
   const base = { aplica: false, motivo: "", jm: 0, diario: 0, dias: 0, cobrados: 0, acumulado: 0, total: 0, efetivo: 0, ajuste: 0, venda: !!venda, fimLabel: "" };
   if (!financiamento) {
@@ -39,26 +40,19 @@ export function regraJuros({ financiamento, aquisicao, venda, hoje = new Date() 
   const parcelas = Number(financiamento.quantidade_parcelas || 0);
   const jm = Number(financiamento.total_juros || 0);
   if (parcelas !== 1) {
-    return { ...base, jm, total: jm, efetivo: jm, motivo: `Não aplicável: financiamento com ${parcelas} parcelas. A regra vale somente para 1 parcela (30 dias).` };
+    return { ...base, jm, total: jm, efetivo: jm, motivo: `Não aplicável: financiamento com ${parcelas} parcelas. A regra vale somente para 1 parcela.` };
   }
   const diario = jm / DIAS_PERIODO;
-  const motivo = "Aplicável: financiamento de 1 parcela (30 dias). Do dia 31 em diante, cada dia soma o juros do mês ÷ 30.";
-  if (venda) {
-    const dias = diasEntre(aquisicao, venda);
-    const efetivo = jurosPorDias(jm, dias);
-    return {
-      ...base, aplica: true, motivo, jm, diario, dias,
-      cobrados: Math.max(0, dias - DIAS_PERIODO),
-      acumulado: efetivo - jm, total: efetivo, efetivo, ajuste: efetivo - jm,
-      fimLabel: `até a venda (${dataLocal(venda).toLocaleDateString("pt-BR")})`,
-    };
-  }
-  const dias = diasEntre(aquisicao, hoje);
-  const cobrados = Math.max(0, dias - DIAS_PERIODO);
-  const acumulado = cobrados * diario;
+  const fim = venda || hoje;
+  const dias = diasEntre(aquisicao, fim);
+  const acumulado = jurosPorDias(jm, dias);
   return {
-    ...base, aplica: true, motivo, jm, diario, dias, cobrados, acumulado,
-    total: jm + acumulado, efetivo: jm + acumulado, fimLabel: "até hoje",
+    ...base, aplica: true,
+    motivo: "Aplicável: financiamento de 1 parcela. Desde o 1º dia, cada dia soma o juros do mês ÷ 30.",
+    jm, diario, dias,
+    cobrados: dias, acumulado, total: acumulado, efetivo: acumulado, ajuste: acumulado - jm,
+    venda: !!venda,
+    fimLabel: venda ? `até a venda (${dataLocal(venda).toLocaleDateString("pt-BR")})` : "até hoje",
   };
 }
 

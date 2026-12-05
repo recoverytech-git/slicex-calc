@@ -38,11 +38,11 @@ describe("venda antes e depois de 30 dias", () => {
 });
 
 describe("sem venda: conta ate hoje", () => {
-  it("14/11 sem baixa: 36 dias, 6 dias de juros adicionais", () => {
+  it("14/11 sem baixa: 36 dias, juros diario desde o 1o dia (36 x R$ 130)", () => {
     const r = regraJuros({ financiamento: fin1, aquisicao: aq, hoje: new Date(2026, 10, 14) });
     expect(r.dias).toBe(36);
-    expect(r.cobrados).toBe(6);
-    expect(r.acumulado).toBeCloseTo(780, 2);
+    expect(r.cobrados).toBe(36);
+    expect(r.acumulado).toBeCloseTo(4680, 2);
     expect(r.total).toBeCloseTo(4680, 2);
   });
 });
