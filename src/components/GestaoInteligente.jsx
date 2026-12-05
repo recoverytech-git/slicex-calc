@@ -35,7 +35,7 @@ export default function GestaoInteligente() {
         supabase.from("veiculos").select("id, modelo, placa, status, ano_modelo, potencia_motor, preco_compra, preco_venda_pretendido, valor_fipe_atualizado_em"),
         supabase.from("v_estoque_metricas").select("veiculo_id, dias_em_estoque, juros_diario_acumulado"),
         supabase.from("veiculo_custos").select("veiculo_id, valor"),
-        supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros"),
+        supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros, quantidade_parcelas"),
         supabase.from("veiculo_historico").select("veiculo_id, valor_novo, alterado_em").eq("campo", "preco_venda_pretendido"),
         supabase.from("v_vendas_resultado").select("veiculo_id, modelo, valor_venda, preco_venda_pretendido"),
       ]);
@@ -51,6 +51,7 @@ export default function GestaoInteligente() {
     const cu = {};
     dados.custos.forEach((x) => { cu[x.veiculo_id] = (cu[x.veiculo_id] || 0) + Number(x.valor || 0); });
     const fi = Object.fromEntries(dados.fin.map((x) => [x.veiculo_id, Number(x.total_juros || 0)]));
+    const fp = Object.fromEntries(dados.fin.map((x) => [x.veiculo_id, Number(x.quantidade_parcelas || 1) === 1]));
     const anoPorId = Object.fromEntries(dados.veiculos.map((x) => [x.id, x.ano_modelo]));
     const potPorId = Object.fromEntries(dados.veiculos.map((x) => [x.id, x.potencia_motor]));
     const vendasComAno = dados.vendas.map((x) => ({ ...x, ano_modelo: anoPorId[x.veiculo_id], potencia_motor: potPorId[x.veiculo_id] }));
@@ -62,7 +63,7 @@ export default function GestaoInteligente() {
       const dias = Number(m.dias_em_estoque || 0);
       return {
         id: v.id, modelo: v.modelo, placa: v.placa, ano_modelo: v.ano_modelo,
-        pret, capital, dias, jurosAcum: jd, margem: pret - capital,
+        pret, capital, dias, jurosAcum: jd, jurosMes: fi[v.id] || 0, parcelaUnica: fp[v.id] ?? true, margem: pret - capital,
         reducao: sugerirReducao({ dias, capital, preco: pret }),
         faixa: faixaSugerida({ modelo: v.modelo, ano_modelo: v.ano_modelo, potencia_motor: v.potencia_motor, preco_venda_pretendido: pret }, vendasComAno),
         riscos: riscosVeiculo({ preco_venda_pretendido: pret, capital, juros_acumulado: jd, fipe_atualizada_em: v.valor_fipe_atualizado_em }),
@@ -73,8 +74,9 @@ export default function GestaoInteligente() {
   const situacao = situacaoCdi(cdi);
   const taxaMensal = situacao.ok ? taxaMensalDeAnual(cdi.valor) : 0;
   const prioridade = useMemo(() => prioridadeVenda(linhas.map((l) => ({
-    id: l.id, modelo: l.modelo, placa: l.placa, dias: l.dias, capital: l.capital, juros_acumulado: l.jurosAcum, pret: l.pret,
-  })), { taxaOportunidadeMensal: taxaMensal || 0 }).slice(0, 8), [linhas, taxaMensal]);
+    id: l.id, modelo: l.modelo, placa: l.placa, dias: l.dias, capital: l.capital, pret: l.pret,
+    jurosMes: l.jurosMes, parcelaUnica: l.parcelaUnica,
+  }))).slice(0, 8), [linhas]);
 
   if (!gestao) return null;
   if (erro) return <section className="db-card"><p className="db-note" style={{ color: "#b91c1c" }}>{erro}</p></section>;
@@ -86,13 +88,11 @@ export default function GestaoInteligente() {
   return (
     <>
       <section className="db-card">
-        <DbCabeca Icone={Target} titulo="Prioridade de venda" sub={situacao.ok
-          ? `Custo CDI ${String(cdi.valor).replace(".", ",")}% a.a. (${(taxaMensal * 100).toFixed(2).replace(".", ",")}% a.m.) · ${new Date(cdi.referencia + "T00:00:00").toLocaleDateString("pt-BR")} · Banco Central`
-          : situacao.aviso} />
+        <DbCabeca Icone={Target} titulo="Prioridade de venda" sub="Ranking pelo total de juros: juros do mês e juros diário (juros do mês ÷ 30)" />
         {prioridade.length === 0 ? <p className="db-note">Nenhum veículo em estoque.</p> : (
           <div className="db-tbl-wrap">
             <table className="db-tbl">
-              <thead><tr><th>#</th><th>Modelo</th><th>Placa</th><th className="db-r">Dias</th><th className="db-r">Capital</th><th className="db-r">Juros (caixa)</th><th className="db-r">Custo CDI</th><th className="db-r">Total</th><th className="db-r">Margem</th></tr></thead>
+              <thead><tr><th>#</th><th>Modelo</th><th>Placa</th><th className="db-r">Dias</th><th className="db-r">Capital</th><th className="db-r">Juros do mês</th><th className="db-r">Juros diário</th><th className="db-r">Total de juros</th><th className="db-r">Margem</th></tr></thead>
               <tbody>
                 {prioridade.map((p, i) => (
                   <tr key={p.id}>
@@ -101,9 +101,9 @@ export default function GestaoInteligente() {
                     <td style={{ fontFamily: "ui-monospace, monospace" }}>{p.placa || "—"}</td>
                     <td className="db-r">{p.dias}</td>
                     <td className="db-r">{BRL(p.capital)}</td>
-                    <td className="db-r" style={{ color: "#b45309" }}>{BRL(p.jurosAcumulado)}</td>
-                    <td className="db-r" style={{ color: "#2563eb" }}>{BRL(p.custoOportunidade)}</td>
-                    <td className="db-r" style={{ fontWeight: 800 }}>{BRL(p.custoCarregamento)}</td>
+                    <td className="db-r" style={{ color: "#b45309" }}>{BRL(p.jurosMes)}</td>
+                    <td className="db-r" style={{ color: "#2563eb" }}>{BRL(p.jurosDiario)}</td>
+                    <td className="db-r" style={{ fontWeight: 800 }}>{BRL(p.jurosTotal)}</td>
                     <td className="db-r"><span className={`db-pill ${p.margem < 0 ? "db-pill-verm" : "db-pill-verde"}`}>{BRL(p.margem)}</span></td>
                   </tr>
                 ))}

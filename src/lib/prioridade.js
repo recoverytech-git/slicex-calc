@@ -1,21 +1,24 @@
-// Ranking de venda com os componentes do custo separados:
-// - jurosAcumulado: juros do financiamento depois do 30o dia (custo real, sai do caixa)
-// - custoOportunidade: capital x taxa mensal do CDI x dias / 30 (rendimento que o capital deixou de ter)
-// - custoCarregamento: soma dos dois, usada para ordenar
-export function prioridadeVenda(veiculos, { taxaOportunidadeMensal = 0.01 } = {}) {
+// Ranking de venda pelo juros do veículo (sem CDI).
+// - jurosMes: juros do financiamento de 1 parcela (contrato)
+// - jurosDiario: juros do mês ÷ 30
+// - jurosTotal:
+//     abaixo de 30 dias  -> juros diário × dias em estoque
+//     a partir de 30 dias -> juros do mês + juros diário × (dias − 30)
+// Financiamento com mais de 1 parcela não tem juros diário: total = juros do contrato.
+export function jurosTotalVeiculo({ jurosMes = 0, parcelaUnica = true, dias = 0 }) {
+  const jm = Number(jurosMes) || 0;
+  const d = Math.max(0, Math.floor(Number(dias) || 0));
+  const jd = parcelaUnica ? jm / 30 : 0;
+  const total = !parcelaUnica ? jm : d < 30 ? jd * d : jm + jd * (d - 30);
+  return { jurosMes: jm, jurosDiario: jd, jurosTotal: total };
+}
+
+export function prioridadeVenda(veiculos) {
   return veiculos
-    .map((v) => {
-      const capital = Number(v.capital) || 0;
-      const dias = Number(v.dias) || 0;
-      const jurosAcumulado = Number(v.juros_acumulado) || 0;
-      const custoOportunidade = capital * taxaOportunidadeMensal * (dias / 30);
-      return {
-        ...v,
-        jurosAcumulado,
-        custoOportunidade,
-        custoCarregamento: jurosAcumulado + custoOportunidade,
-        margem: (Number(v.pret) || 0) - capital,
-      };
-    })
-    .sort((a, b) => b.custoCarregamento - a.custoCarregamento || a.margem - b.margem);
+    .map((v) => ({
+      ...v,
+      ...jurosTotalVeiculo(v),
+      margem: (Number(v.pret) || 0) - (Number(v.capital) || 0),
+    }))
+    .sort((a, b) => b.jurosTotal - a.jurosTotal || a.margem - b.margem);
 }

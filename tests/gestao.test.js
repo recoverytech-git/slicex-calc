@@ -71,12 +71,21 @@ describe("prioridade de venda", () => {
     ]);
     expect(r[0].id).toBe("b");
   });
-  it("separa juros (caixa) e custo de oportunidade (CDI)", () => {
-    const r = prioridadeVenda([{ id: "x", capital: 100000, dias: 54, juros_acumulado: 1000, pret: 120000 }], { taxaOportunidadeMensal: 0.0107 });
-    expect(r[0].jurosAcumulado).toBe(1000);
-    expect(r[0].custoOportunidade).toBeCloseTo(100000 * 0.0107 * 54 / 30, 2);
-    expect(r[0].custoCarregamento).toBeCloseTo(1000 + 100000 * 0.0107 * 54 / 30, 2);
-  });
+
+    it("juros: abaixo de 30 dias = diario x dias; a partir de 30 = mes + diario x (dias - 30)", () => {
+      const [v16] = prioridadeVenda([{ id: "a", jurosMes: 1677, parcelaUnica: true, dias: 16, capital: 10000, pret: 12000 }]);
+      expect(v16.jurosMes).toBe(1677);
+      expect(v16.jurosDiario).toBeCloseTo(55.9, 2);
+      expect(v16.jurosTotal).toBeCloseTo(55.9 * 16, 2);
+      const [v45] = prioridadeVenda([{ id: "b", jurosMes: 1677, parcelaUnica: true, dias: 45, capital: 10000, pret: 12000 }]);
+      expect(v45.jurosTotal).toBeCloseTo(1677 + 55.9 * 15, 2);
+    });
+
+    it("juros: financiamento com mais de 1 parcela nao tem diario; total = juros do contrato", () => {
+      const [v] = prioridadeVenda([{ id: "c", jurosMes: 900, parcelaUnica: false, dias: 50, capital: 1, pret: 1 }]);
+      expect(v.jurosDiario).toBe(0);
+      expect(v.jurosTotal).toBe(900);
+    });
 });
 
 describe("reprecificacao", () => {
