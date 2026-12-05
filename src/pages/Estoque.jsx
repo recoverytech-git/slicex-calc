@@ -64,44 +64,57 @@ export default function Estoque() {
       const lista = data ?? [];
       brutos.current = lista;
       const ids = lista.map((v) => v.id);
+      const vazio = Promise.resolve({ data: [], error: null });
+      const naoVendedor = !vendedor && ids.length > 0;
 
-      // Fotos de capa (link temporario)
-      const capas = {};
-      if (ids.length) {
-        const { data: fotos } = await supabase.from("veiculo_fotos")
-          .select("veiculo_id, caminho_storage, ordem_exibicao").in("veiculo_id", ids).order("ordem_exibicao");
-        const primeira = {};
-        for (const f of fotos ?? []) if (!primeira[f.veiculo_id]) primeira[f.veiculo_id] = f.caminho_storage;
-        const caminhos = Object.values(primeira);
-        if (caminhos.length) {
-          const { data: assinadas } = await supabase.storage.from(BUCKET_FOTOS).createSignedUrls(caminhos, 3600);
-          const porCaminho = Object.fromEntries((assinadas ?? []).map((s) => [s.path, s.signedUrl]));
-          for (const [vid, cam] of Object.entries(primeira)) capas[vid] = porCaminho[cam] ?? null;
-        }
-      }
+      // Todas as consultas independentes rodam ao mesmo tempo
+      const capasP = ids.length
+        ? supabase.from("veiculo_fotos").select("veiculo_id, caminho_storage, ordem_exibicao").in("veiculo_id", ids).order("ordem_exibicao")
+            .then(async ({ data: fotos }) => {
+              const primeira = {};
+              for (const f of fotos ?? []) if (!primeira[f.veiculo_id]) primeira[f.veiculo_id] = f.caminho_storage;
+              const caminhos = Object.values(primeira);
+              const capas = {};
+              if (caminhos.length) {
+                const { data: assinadas } = await supabase.storage.from(BUCKET_FOTOS).createSignedUrls(caminhos, 3600);
+                const porCaminho = Object.fromEntries((assinadas ?? []).map((s) => [s.path, s.signedUrl]));
+                for (const [vid, cam] of Object.entries(primeira)) capas[vid] = porCaminho[cam] ?? null;
+              }
+              return capas;
+            })
+        : Promise.resolve({});
 
-      // Dados financeiros e tecnicos (fora do perfil vendedor)
+      const [capas, exRes, csRes, fiRes, mtRes, ckRes] = await Promise.all([
+        capasP,
+        naoVendedor ? supabase.from("veiculos").select("id, preco_compra, combustivel, cambio, cor").in("id", ids) : vazio,
+        naoVendedor ? supabase.from("veiculo_custos").select("veiculo_id, valor").in("veiculo_id", ids) : vazio,
+        naoVendedor ? supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros").in("veiculo_id", ids) : vazio,
+        naoVendedor ? supabase.from("v_estoque_metricas").select("veiculo_id, dias_em_estoque, juros_diario_acumulado").in("veiculo_id", ids) : vazio,
+        ids.length ? supabase.from("veiculo_checklists").select("veiculo_id").in("veiculo_id", ids) : vazio,
+      ]);
+      if (!vivo) return;
+
+      // Combina os resultados na mesma ordem de antes (custos, financiamentos e juros diários)
       const extras = {};
       const custos = {};
       const custosAd = {};
       const finMap = {};
       const metricas = {};
+      for (const r of exRes.data ?? []) extras[r.id] = r;
+      for (const c of csRes.data ?? []) {
+        custos[c.veiculo_id] = (custos[c.veiculo_id] || 0) + Number(c.valor || 0);
+        custosAd[c.veiculo_id] = (custosAd[c.veiculo_id] || 0) + Number(c.valor || 0);
+      }
+      for (const f of fiRes.data ?? []) {
+        custos[f.veiculo_id] = (custos[f.veiculo_id] || 0) + Number(f.total_juros || 0);
+        finMap[f.veiculo_id] = (finMap[f.veiculo_id] || 0) + Number(f.total_juros || 0);
+      }
+      for (const m of mtRes.data ?? []) {
+        metricas[m.veiculo_id] = m;
+        custos[m.veiculo_id] = (custos[m.veiculo_id] || 0) + Number(m.juros_diario_acumulado || 0);
+      }
       let checklists = null;
-      if (!vendedor && ids.length) {
-        const { data: ex } = await supabase.from("veiculos").select("id, preco_compra, combustivel, cambio, cor").in("id", ids);
-        for (const r of ex ?? []) extras[r.id] = r;
-        const { data: cs } = await supabase.from("veiculo_custos").select("veiculo_id, valor").in("veiculo_id", ids);
-        for (const c of cs ?? []) { custos[c.veiculo_id] = (custos[c.veiculo_id] || 0) + Number(c.valor || 0); custosAd[c.veiculo_id] = (custosAd[c.veiculo_id] || 0) + Number(c.valor || 0); }
-        const { data: fi } = await supabase.from("veiculo_financiamentos").select("veiculo_id, total_juros").in("veiculo_id", ids);
-        for (const f of fi ?? []) { custos[f.veiculo_id] = (custos[f.veiculo_id] || 0) + Number(f.total_juros || 0); finMap[f.veiculo_id] = (finMap[f.veiculo_id] || 0) + Number(f.total_juros || 0); }
-        const { data: mt } = await supabase.from("v_estoque_metricas").select("veiculo_id, dias_em_estoque, juros_diario_acumulado").in("veiculo_id", ids);
-        for (const m of mt ?? []) { metricas[m.veiculo_id] = m; custos[m.veiculo_id] = (custos[m.veiculo_id] || 0) + Number(m.juros_diario_acumulado || 0); }
-      }
-      if (ids.length) {
-        const { data: ck, error: eck } = await supabase.from("veiculo_checklists").select("veiculo_id").in("veiculo_id", ids);
-        if (!eck) checklists = new Set((ck ?? []).map((r) => r.veiculo_id));
-      }
-      if (!vivo) return;
+      if (ids.length && !ckRes.error) checklists = new Set((ckRes.data ?? []).map((r) => r.veiculo_id));
 
       const mapeados = lista.map((v) => ({
         id: v.id,
