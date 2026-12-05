@@ -241,6 +241,16 @@ export default function VeiculoDetalheVisual() {
             await carregar();
             break;
           }
+          case "editar-data-venda": {
+            if (!["admin_master", "proprietario"].includes(papel)) { alert("Sem permissão para alterar a data da venda."); return; }
+            const { data: vd, error: ev } = await supabase.from("veiculo_vendas").select("id").eq("veiculo_id", id).maybeSingle();
+            if (ev) { alert(ev.message); return; }
+            if (!vd) { alert("Este veículo não tem venda registrada."); return; }
+            const { error: eu } = await supabase.from("veiculo_vendas").update({ data_venda: new Date(`${texto(x.data_venda)}T12:00:00`).toISOString() }).eq("id", vd.id);
+            if (eu) { alert(eu.message); return; }
+            await carregar();
+            break;
+          }
           case "registrar-venda": {
             const valor = numero(x.valor_venda);
             if (valor == null || valor <= 0) { alert("Informe o valor de venda."); return; }
@@ -264,7 +274,7 @@ export default function VeiculoDetalheVisual() {
     };
     window.addEventListener("message", ouvir);
     return () => window.removeEventListener("message", ouvir);
-  }, [id, navigate, enviar, carregar, uid]);
+  }, [id, navigate, enviar, carregar, uid, papel]);
 
   return (
     <PageTransition>

@@ -548,13 +548,26 @@
           ? linha('Juros contratado (30 dias)', brl(r.jm))
             + linha('Dias usados (aquisição até a venda)', String(r.dias))
             + linha('Juros efetivo pelos dias usados', brl(r.efetivo))
+            + linha('Juros diário (juros do mês ÷ 30)', brl(r.jm / 30))
             + linha('Ajuste pela venda', brl(r.ajuste), 'text-primary font-bold')
           : linha('Juros do mês (financiamento)', brl(r.jm))
-            + linha('Juros diário a partir do dia 31', brl(r.diario))
+            + linha('Juros diário (juros do mês ÷ 30)', brl(r.jm / 30))
             + linha(`Dias desde a aquisição (${r.fimLabel})`, String(r.dias))
             + linha('Dias cobrados após o dia 30', String(r.cobrados))
             + linha('Juros diário acumulado', brl(r.acumulado), 'text-primary font-bold')
             + linha('Total de juros considerado', brl(r.total), 'text-primary font-bold');
+      const vdAtual = (D.vendas || [])[0];
+      if (D.editaVendido && vdAtual) {
+        const dt = String(vdAtual.data_venda || '').slice(0, 10);
+        const campoData = document.createElement('div');
+        campoData.className = 'pt-3 flex flex-wrap items-end gap-2';
+        campoData.innerHTML = `<div class="space-y-1"><div class="ve-label">Data da venda</div><input class="ve-input" type="date" id="edit-data-venda" value="${dt}"></div><button type="button" id="btn-salvar-data-venda" class="ve-btn">Salvar data da venda</button>`;
+        grade.parentNode.appendChild(campoData);
+        campoData.querySelector('#btn-salvar-data-venda').addEventListener('click', () => {
+          const novaData = campoData.querySelector('#edit-data-venda').value;
+          if (novaData) post('editar-data-venda', { data_venda: novaData });
+        });
+      }
       resul.parentNode.insertBefore(box, resul);
     };
     cardJuros();
