@@ -1,6 +1,7 @@
 // Service worker do Calcula.car: cache apenas do proprio site (app e telas).
 // Dados do Supabase, do Banco Central e de outros dominios NUNCA sao guardados.
-const VERSAO = 'calcula-car-v1';
+// v2: troca o service worker e apaga os caches antigos (telas internas em HTML estavam desatualizadas)
+const VERSAO = 'calcula-car-v2';
 const ESTATICOS = ['/', '/manifest.webmanifest', '/favicon.png', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -26,12 +27,23 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(req).catch(() => caches.match('/')));
     return;
   }
-  // Arquivos do site: mostra o guardado e atualiza em segundo plano
+  // Arquivos com hash (/assets/): nome muda a cada versão, então podem ficar em cache
+  if (url.pathname.startsWith('/assets/')) {
+    e.respondWith(
+      caches.open(VERSAO).then(async (c) => {
+        const guardado = await c.match(req);
+        if (guardado) return guardado;
+        const r = await fetch(req);
+        if (r.ok) c.put(req, r.clone());
+        return r;
+      })
+    );
+    return;
+  }
+  // Demais arquivos (telas internas em HTML, ícones etc.): sempre da rede; cache só sem internet
   e.respondWith(
-    caches.open(VERSAO).then(async (c) => {
-      const guardado = await c.match(req);
-      const rede = fetch(req).then((r) => { if (r.ok) c.put(req, r.clone()); return r; }).catch(() => guardado);
-      return guardado || rede;
-    })
+    fetch(req)
+      .then((r) => { if (r.ok) caches.open(VERSAO).then((c) => c.put(req, r.clone())); return r; })
+      .catch(() => caches.match(req))
   );
 });
