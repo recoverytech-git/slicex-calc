@@ -1307,7 +1307,7 @@ function CnPainelFinanciamento({ pv, taxa, n, sistema }) {
         </div>
       )}
 
-      {aba === "jet" && <ProjecaoJet variante="aba" jm={financiamento?.totalJuros} parcelas={financiamento?.n} financeiro titulo="Projeção de J.E.T do financiamento" sub="Juros diários do financiamento acumulados hoje e nos próximos prazos" />}
+      {aba === "jet" && <ProjecaoJet variante="aba" jm={jurosTotal} parcelas={n} financeiro titulo="Projeção de J.E.T do financiamento" sub="Juros diários do financiamento acumulados hoje e nos próximos prazos" />}
       {aba === "custo" && <CnDemonstrativo rows={rows} sistema={sistema} n={n} />}
     </div>
   );
