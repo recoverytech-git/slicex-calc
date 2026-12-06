@@ -1,3 +1,4 @@
+import ProjecaoJet from "../components/ProjecaoJet";
 import { useAuth } from "../lib/auth";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo, podeFinanceiro, emitidoPor } from "../lib/relatorioPdf";
@@ -566,7 +567,8 @@ export default function CalculaCarNovo() {
 
 <div className="pt-2 border-t border-slate-100 space-y-3">
 <div className="flex flex-wrap items-center justify-between gap-2">
-<CnErroBoundary resetKey={`${pv}|${taxaNum}|${n}|${sistema}`}><CnPainelFinanciamento pv={pv} taxa={taxaNum} n={n} sistema={sistema} /></CnErroBoundary></div></div></section>)}
+<CnErroBoundary resetKey={`${pv}|${taxaNum}|${n}|${sistema}`}><CnPainelFinanciamento pv={pv} taxa={taxaNum} n={n} sistema={sistema} /></CnErroBoundary>
+{tipoCapital === "Financiamento" && financiamento && (<div className="mt-4"><ProjecaoJet jm={financiamento.totalJuros} parcelas={financiamento.n} financeiro padraoHoje titulo="Projeção de J.E.T do financiamento" sub="Juros do financiamento até a data escolhida, a partir de hoje" /></div>)}</div></div></section>)}
 {veiculoValido && (<section className="depth-card rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-sm p-6 shadow-layered hover:shadow-layered-hover hover:border-slate-300 space-y-4" data-purpose="additional-costs-calculator">
 
 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
