@@ -1,3 +1,4 @@
+import { numeroBR as numero } from "../lib/numeroBR";
 import { recalcularFinanciamento } from "../lib/recalcFinanciamento";
 import { jurosAcumuladoVeiculo } from "../lib/juros";
 import SimulacaoDesconto from "../components/SimulacaoDesconto";
@@ -29,16 +30,6 @@ const MAX_FOTOS = 15;
 const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 const MAX_BYTES = 8 * 1024 * 1024;
 
-/** Converte "R$ 1.234,56", "1234.56" ou "1234" em numero. Vazio vira null. */
-function numero(v) {
-  if (v == null) return null;
-  if (typeof v === "number") return isNaN(v) ? null : v;
-  const s = String(v).replace(/R\$/g, "").replace(/\s/g, "").trim();
-  if (s === "") return null;
-  const t = s.includes(",") ? s.replace(/\./g, "").replace(",", ".") : s;
-  const n = parseFloat(t);
-  return isNaN(n) ? null : n;
-}
 function texto(v) {
   const t = String(v ?? "").trim();
   return t === "" ? null : t;
@@ -172,9 +163,10 @@ export default function VeiculoDetalheVisual() {
             const finAtual = cache.current?.financiamento;
             if (finAtual && payload.preco_compra != null && compraAntiga != null && payload.preco_compra !== compraAntiga) {
               const rc = recalcularFinanciamento({ fin: finAtual, compraAntiga, compraNova: payload.preco_compra });
-              if (rc) {
+              if (rc && rc.erro) alert(rc.erro);
+              if (rc && !rc.erro) {
                 const { error: eFin } = await supabase.from("veiculo_financiamentos").update({
-                  valor_financiado: rc.pv, taxa_juros_percentual: rc.taxa, sistema_amortizacao: rc.sistema,
+                  entrada: rc.entrada, valor_financiado: rc.pv, taxa_juros_percentual: rc.taxa, sistema_amortizacao: rc.sistema,
                   valor_parcela: rc.valorParcela, total_juros: rc.totalJuros, dados_calculo: { total_pago: rc.totalPago },
                 }).eq("id", finAtual.id);
                 if (eFin) alert(`Compra salva, mas o financiamento não foi recalculado: ${eFin.message}`);
