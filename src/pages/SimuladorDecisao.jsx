@@ -331,8 +331,8 @@ export default function SimuladorDecisao() {
           </section>
 
           {cardObservacoes}
-          <ProjecaoJet jm={r.financiado?.juros ?? 0} parcelas={num("meses") || null} padraoHoje titulo="Projeção de J.E.T da simulação" sub="Simulação começa hoje: juros do financiamento até a data escolhida" />
-          <SimulacaoDesconto fipe={num("fipe")} compra={num("compra")} pretendido={num("pretendido")} custos={num("custos")} juros={r.financiado?.juros ?? 0} />
+          <ProjecaoJet jm={r.financiado?.juros ?? 0} parcelas={num("meses") || null} padraoHoje variante="sd" titulo="Projeção de J.E.T da simulação" sub="Simulação começa hoje: juros do financiamento até a data escolhida" />
+          <SimulacaoDesconto variante="sd" fipe={num("fipe")} compra={num("compra")} pretendido={num("pretendido")} custos={num("custos")} juros={r.financiado?.juros ?? 0} />
           {temValores ? (
             <div className="sd-results">
               {bloco("Venda pela FIPE", Car, r.pelaFipe, num("fipe"))}
