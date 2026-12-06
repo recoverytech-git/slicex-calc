@@ -192,7 +192,7 @@ export default function CalculaCarNovo() {
     setDlState("xlsx");
     try {
       const XLSX = await import("xlsx");
-      const bytes = buildCalculaCarXLSX(XLSX, exportData);
+      const bytes = buildCalculaCarXLSX(XLSX, exportData, { financeiro: podeFinanceiro(perfil?.papel) });
       const blob = new Blob([bytes], { type: MIME });
       const result = await downloadXLSX(blob, `calcula-car_${(modelo || "veiculo").toLowerCase().replace(/\s+/g, "-")}.xlsx`);
       setDlState(result.ok ? { ok: true, tipo: "xlsx" } : null);

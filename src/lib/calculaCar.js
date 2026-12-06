@@ -54,7 +54,7 @@ export function calcResultado({ fipe, compra, custos, custoFinanceiro, valorVend
  * financiamento, o MESMO formato de linhas gerado por calcPrice/calcSAC -
  * apenas o layout das planilhas é específico deste módulo.
  */
-export function buildCalculaCarXLSX(XLSX, data) {
+export function buildCalculaCarXLSX(XLSX, data, { financeiro = true } = {}) {
   const {
     modelo, placa, fipe, compra, valorVenda,
     diferencaReais, diferencaPercentual, abaixoDaMargem,
