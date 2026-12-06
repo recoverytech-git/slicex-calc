@@ -11,6 +11,7 @@ const TIPOS = [
   { valor: "quantidade", rotulo: "Veículos vendidos", ehMoeda: false },
 ];
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const NUM = (n) => Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
 const LABEL = { fontSize: 12, fontWeight: 700, color: "var(--text-dim)", display: "block", marginBottom: 6 };
 
 function mesPorExtenso(ym) {
@@ -18,7 +19,7 @@ function mesPorExtenso(ym) {
   return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
 }
 
-/** Em quantos meses a meta será atingida, pelo ritmo médio dos últimos 3 meses fechados. */
+/** Previsão de meta: realizado no mês + estoque atual + ritmo de vendas dos últimos 3 meses fechados. */
 export default function PrevisaoMeta() {
   const perm = usePermissaoPropria();
   const pode = perm.podeVer("ver_previsao_meta");
@@ -32,6 +33,7 @@ export default function PrevisaoMeta() {
   if (!pode) return null;
 
   const tipo = TIPOS.find((t) => t.valor === form.tipo) || TIPOS[0];
+  const fmt = (v) => (tipo.ehMoeda ? BRL(v) : NUM(v));
 
   const calcular = async () => {
     setErro(null);
@@ -44,11 +46,9 @@ export default function PrevisaoMeta() {
     setResultado(data);
   };
 
-  const fmt = (v) => (tipo.ehMoeda ? BRL(v) : Number(v || 0).toLocaleString("pt-BR", { maximumFractionDigits: 0 }));
-
   return (
     <section className="db-card">
-      <DbCabeca Icone={Flag} titulo="Previsão de meta" sub="Em quantos meses a meta será atingida, no ritmo médio dos últimos 3 meses fechados" />
+      <DbCabeca Icone={Flag} titulo="Previsão de meta" sub="Considera o que já foi vendido no mês, o estoque atual e o ritmo de vendas dos últimos 3 meses fechados" />
       <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
         <div>
           <label style={LABEL} htmlFor="prev-tipo">Tipo de meta</label>
@@ -57,7 +57,7 @@ export default function PrevisaoMeta() {
           </select>
         </div>
         <div>
-          <label style={LABEL} htmlFor="prev-meta">Meta a atingir a partir de hoje</label>
+          <label style={LABEL} htmlFor="prev-meta">Meta total do período</label>
           <input id="prev-meta" className="db-input" inputMode="decimal" placeholder={tipo.ehMoeda ? "Ex.: 500.000,00" : "Ex.: 20"} value={form.meta} onChange={(e) => setForm({ ...form, meta: e.target.value })} />
         </div>
       </div>
@@ -71,14 +71,17 @@ export default function PrevisaoMeta() {
       {resultado && (
         <div style={{ marginTop: 16, display: "grid", gap: 10, gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))" }}>
           <div className="db-kpi"><span className="db-kpi-l">Realizado no mês</span><div className="db-kpi-v">{fmt(resultado.atual)}</div></div>
+          <div className="db-kpi"><span className="db-kpi-l">Estoque disponível</span><div className="db-kpi-v">{NUM(resultado.estoque_unidades)} veículo(s)</div><div className="db-kpi-s">valor que deve gerar: {fmt(resultado.estoque_valor)}</div></div>
+          <div className="db-kpi"><span className="db-kpi-l">Ritmo de vendas</span><div className="db-kpi-v">{NUM(resultado.ritmo_unidades)} por mês</div><div className="db-kpi-s">base de {resultado.base_meses} mês(es) fechado(s)</div></div>
           <div className="db-kpi"><span className="db-kpi-l">Falta para a meta</span><div className="db-kpi-v">{fmt(resultado.falta)}</div></div>
-          <div className="db-kpi"><span className="db-kpi-l">Ritmo médio mensal</span><div className="db-kpi-v">{fmt(resultado.ritmo_mensal)}</div><div className="db-kpi-s">base de {resultado.base_meses} mês(es) fechado(s)</div></div>
           <div className="db-kpi">
             <span className="db-kpi-l">Previsão</span>
             <div className="db-kpi-v" style={{ color: resultado.meses_necessarios === 0 ? "#059669" : undefined }}>
-              {resultado.meses_necessarios === null ? "Sem ritmo" : resultado.meses_necessarios === 0 ? "Meta atingida" : `${resultado.meses_necessarios} mês(es)`}
+              {resultado.meses_necessarios === null ? "Sem previsão" : resultado.meses_necessarios === 0 ? "Meta atingida" : `${resultado.meses_necessarios} mês(es)`}
             </div>
-            <div className="db-kpi-s">{resultado.data_prevista ? `Previsto para ${mesPorExtenso(resultado.data_prevista)}` : "Sem vendas nos últimos meses para prever"}</div>
+            <div className="db-kpi-s">
+              {resultado.data_prevista ? `Atingida em ${mesPorExtenso(resultado.data_prevista)}` : "Sem ritmo de vendas para prever"}
+            </div>
           </div>
         </div>
       )}
