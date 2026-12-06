@@ -159,23 +159,25 @@ export default function VeiculoDetalheVisual() {
             const compraAntiga = Number(cache.current?.veiculo?.preco_compra) || null;
             const { error } = await supabase.from("veiculos").update(payload).eq("id", id);
             if (error) { alert(`Não foi salvo: ${error.message}`); return; }
-            // compra alterada com financiamento: recalcula valor financiado, juros e parcelas
+            // compra alterada com financiamento: recalcula e grava compra + financiamento + parcelas numa só transação
             const finAtual = cache.current?.financiamento;
             if (finAtual && payload.preco_compra != null && compraAntiga != null && payload.preco_compra !== compraAntiga) {
               const rc = recalcularFinanciamento({ fin: finAtual, compraAntiga, compraNova: payload.preco_compra });
               if (rc && rc.erro) alert(rc.erro);
               if (rc && !rc.erro) {
-                const { error: eFin } = await supabase.from("veiculo_financiamentos").update({
-                  entrada: rc.entrada, valor_financiado: rc.pv, taxa_juros_percentual: rc.taxa, sistema_amortizacao: rc.sistema,
-                  valor_parcela: rc.valorParcela, total_juros: rc.totalJuros, dados_calculo: { total_pago: rc.totalPago },
-                }).eq("id", finAtual.id);
-                if (eFin) alert(`Compra salva, mas o financiamento não foi recalculado: ${eFin.message}`);
+                const { error: eRpc } = await supabase.rpc("alterar_compra_financiamento", {
+                  p_veiculo: id,
+                  p_compra: payload.preco_compra,
+                  p_financiamento: {
+                    entrada: rc.entrada, valor_financiado: rc.pv, taxa: rc.taxa, sistema: rc.sistema,
+                    valor_parcela: rc.valorParcela, total_juros: rc.totalJuros, total_pago: rc.totalPago,
+                  },
+                  p_parcelas: rc.rows.map((r) => ({ mes: r.mes, parcela: r.parcela, amortizacao: r.amortizacao, juros: r.juros, saldo: r.saldo })),
+                });
+                if (eRpc) alert(`Não foi possível recalcular o financiamento. Nada foi alterado no financiamento. ${eRpc.message}`);
                 else {
-                  await supabase.from("veiculo_financiamento_parcelas").delete().eq("financiamento_id", finAtual.id);
-                  const { error: eP } = await supabase.from("veiculo_financiamento_parcelas").insert(rc.rows.map((r) => ({
-                    financiamento_id: finAtual.id, parcela_numero: r.mes, valor_parcela: r.parcela, amortizacao: r.amortizacao, juros: r.juros, saldo_devedor: r.saldo,
-                  })));
-                  if (eP) alert(`Financiamento atualizado, mas as parcelas não foram regravadas: ${eP.message}`);
+                  const brlA = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+                  alert(`Valores atualizados:\nCompra: ${brlA(compraAntiga)} → ${brlA(payload.preco_compra)}\nValor financiado: ${brlA(finAtual.valor_financiado)} → ${brlA(rc.pv)}\nJuros do contrato: ${brlA(finAtual.total_juros)} → ${brlA(rc.totalJuros)}`);
                 }
               }
             }
