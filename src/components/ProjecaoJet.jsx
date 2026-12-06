@@ -12,7 +12,7 @@ const fmtData = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("pt-BR");
  * J.E.T automático: juros acumulados até hoje e a projeção para 30, 60, 90, 180 e 360 dias a partir da data atual.
  * inicio: data de aquisição (veículo) ou de hoje (simulação). Visível pela permissão "projeção de J.E.T".
  */
-export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, titulo = "Projeção de J.E.T", sub = "Juros acumulados até hoje e nos próximos prazos", variante = "calc", embutido = false }) {
+export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, titulo = "Projeção de J.E.T", sub = "Juros acumulados até hoje e nos próximos prazos", variante = "calc", embutido = false, colapsavel = false }) {
   const perm = usePermissaoPropria();
   if (!financeiro || !perm.podeVer("ver_projecao_jet")) return null;
 
@@ -69,5 +69,5 @@ export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, t
       </div>
     );
   }
-  return <CartaoCalc icone={CalendarDays} titulo={titulo}><p className="mb-3 text-xs text-slate-500">{sub}</p>{tabela}</CartaoCalc>;
+  return <CartaoCalc icone={CalendarDays} titulo={titulo} colapsavel={colapsavel}><p className="mb-3 text-xs text-slate-500">{sub}</p>{tabela}</CartaoCalc>;
 }
