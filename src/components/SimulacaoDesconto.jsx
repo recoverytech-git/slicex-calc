@@ -12,7 +12,7 @@ const COR = (v) => (v < 0 ? "#b91c1c" : "#059669");
 /** Linha de indicador no padrão Calcula-Car. */
 function LinhaCalc({ rot, sem, com, corSem, corCom, destaque }) {
   return (
-    <div className="grid grid-cols-[1.5fr_1fr_1fr] items-center gap-2 border-t border-slate-100 py-2.5 text-sm">
+    <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr 1fr", alignItems: "center", gap: 8, borderTop: "1px solid #f1f5f9", padding: "10px 0", fontSize: 14 }}>
       <span className="text-slate-600">{rot}</span>
       <strong className={`text-right tabular-nums ${destaque ? "font-extrabold" : "font-semibold"} ${corSem || "text-slate-900"}`}>{sem}</strong>
       <strong className={`text-right tabular-nums ${destaque ? "font-extrabold" : "font-semibold"} ${corCom || "text-slate-900"}`}>{com}</strong>
@@ -46,8 +46,8 @@ function Bloco({ titulo, base, c, sd }) {
       <span>Indicador</span><span style={{ textAlign: "right" }}>Sem desconto</span><span style={{ textAlign: "right" }}>Com desconto</span>
     </div>
   ) : (
-    <div className="grid grid-cols-[1.5fr_1fr_1fr] gap-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-      <span>Indicador</span><span className="text-right">Sem desconto</span><span className="text-right">Com desconto</span>
+    <div style={{ display: "grid", gridTemplateColumns: "1.5fr 1fr 1fr", gap: 8, paddingBottom: 6, fontSize: 11, fontWeight: 700, letterSpacing: 0.6, textTransform: "uppercase", color: "#64748b" }}>
+      <span>Indicador</span><span style={{ textAlign: "right" }}>Sem desconto</span><span style={{ textAlign: "right" }}>Com desconto</span>
     </div>
   );
   const impacto = (
@@ -93,7 +93,7 @@ export default function SimulacaoDesconto({ fipe, compra, pretendido, custos, ju
   const cPret = cenarioDesconto({ ...args, base: P });
 
   const campos = (
-    <div className="mb-4 grid gap-4 md:grid-cols-2">
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 16, marginBottom: 16 }}>
       <div>
         <label className={sd ? "sd-label" : "mb-1.5 block text-[11px] font-bold uppercase tracking-wider text-slate-500"} htmlFor="desc-modo">Tipo do desconto</label>
         <select id="desc-modo" className={sd ? "sd-input" : "w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"} value={form.modo} onChange={(e) => setForm({ ...form, modo: e.target.value })}>
@@ -108,7 +108,7 @@ export default function SimulacaoDesconto({ fipe, compra, pretendido, custos, ju
     </div>
   );
   const blocos = (
-    <div className="grid gap-4 md:grid-cols-2">
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", gap: 16 }}>
       {F > 0 && <Bloco titulo="Venda pela FIPE" base={F} c={cFipe} sd={sd} />}
       {P > 0 && <Bloco titulo="Venda pelo valor pretendido" base={P} c={cPret} sd={sd} />}
     </div>

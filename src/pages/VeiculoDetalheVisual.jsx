@@ -291,8 +291,7 @@ export default function VeiculoDetalheVisual() {
 
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
-        <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
-        <div className="cc-novo space-y-3 px-4 pt-3">
+        <div className="cc-novo space-y-3 overflow-y-auto px-4 pt-3" style={{ maxHeight: "44vh", flexShrink: 0 }}>
           <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
           <ProjecaoJet jm={dadosEq?.financiamento?.total_juros} parcelas={dadosEq?.financiamento?.quantidade_parcelas} inicio={dadosEq?.veiculo?.data_aquisicao || dadosEq?.veiculo?.criado_em} financeiro={financeiro} titulo="Projeção de J.E.T" sub="Juros acumulados até hoje e nos próximos prazos, a partir da data atual" />
           {financeiro && dadosEq?.veiculo && (
