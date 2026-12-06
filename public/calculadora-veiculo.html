@@ -509,6 +509,8 @@
     if (!D) return;
     if (D.erro) { const m = $('main'); if (m) m.innerHTML = '<div class="p-6 text-sm font-semibold">' + esc(D.erro) + '</div>'; mostrarPagina(); return; }
     const v = D.veiculo, g = D.gestao, fin = D.financiamento, custos = D.custos || [], vendas = D.vendas || [], ck = D.checklist, fotos = D.fotos || [];
+    // valores financeiros seguem a permissão do usuário; ações (editar, venda) seguem a gestão
+    const vf = D.financeiro ?? g;
     const compra = Number(v.preco_compra || 0), fipe = Number(v.valor_fipe || 0), venda = Number(v.preco_venda_pretendido || 0);
     const totalCustos = custos.reduce((s, c) => s + Number(c.valor || 0), 0);
     const regraJ = D.regraJuros || calcRegraJuros(D);
@@ -530,7 +532,7 @@
     const placaTopo = document.getElementById('placa-topo');
     const cardJuros = () => {
       const antigo = document.getElementById('juros-regra'); if (antigo) antigo.remove();
-      if (!g) return;
+      if (!vf) return;
       const resul = $$('h2').find(h => /resultado da opera/i.test(h.textContent))?.closest('section');
       const modelo = secao('1. Identificação');
       if (!resul || !modelo) return;
@@ -615,7 +617,7 @@
       const badge3 = folha(t => t === 'Tabela Price' || t === 'SAC', s3);
       if (badge3) badge3.textContent = modo === 'SAC' ? 'SAC' : 'Tabela Price';
       const lista = $('.flex.flex-col.gap-3', s3);
-      if (lista) lista.innerHTML = !g
+      if (lista) lista.innerHTML = !vf
         ? '<p class="py-2 text-sm text-on-surface-variant">Restrito ao seu perfil.</p>'
         : linha('Origem do capital', v.tipo_aquisicao === 'financiamento' ? 'Financiamento' : (v.tipo_aquisicao === 'capital_proprio' ? 'Capital próprio' : '—'))
           + linha('Modo de financiamento', modo || '—')
@@ -630,7 +632,7 @@
     const s4 = secao('4. Custos Adicionais');
     if (s4) {
       const lista = $('.flex.flex-col.gap-1', s4);
-      if (lista) lista.innerHTML = !g
+      if (lista) lista.innerHTML = !vf
         ? '<p class="py-2 text-sm text-on-surface-variant">Restrito ao seu perfil.</p>'
         : (custos.length ? custos.map(c => linha(c.descricao, brl(c.valor))).join('') : linha('Nenhum custo cadastrado', '—'))
           + total('Total Custos Adicionais', brl(totalCustos));
@@ -642,7 +644,7 @@
       const sel = folha(t => t === 'Operação Rentável' || t === 'Operação com Prejuízo', s5);
       if (sel) sel.textContent = parcial >= 0 ? 'Operação Rentável' : 'Operação com Prejuízo';
       const grade = $('.grid', s5);
-      if (grade) grade.innerHTML = !g
+      if (grade) grade.innerHTML = !vf
         ? '<p class="text-sm text-on-surface-variant">Restrito ao seu perfil.</p>'
         : `<div class="p-4 rounded-xl bg-surface-container-lowest border border-outline-variant/30 shadow-sm flex items-center justify-between"><div class="flex flex-col"><span class="text-xs font-label uppercase tracking-wider text-outline">Investimento Total</span><span class="text-[11px] font-label text-tertiary">Compra + Juros + Custos</span></div><div class="text-xl sm:text-2xl font-headline font-extrabold text-on-surface tabular-nums">${brl(invest)}</div></div>`
           + `<div class="p-4 rounded-xl bg-secondary-container/30 border border-secondary/25 shadow-sm flex items-center justify-between"><div class="flex flex-col"><span class="text-xs font-label uppercase tracking-wider text-on-secondary-container font-bold">Resultado Parcial</span><span class="text-[11px] font-label text-secondary font-semibold">Venda pretendida</span></div><div class="text-right"><div class="text-xl sm:text-2xl font-headline font-extrabold tabular-nums ${parcial >= 0 ? 'text-secondary' : 'text-error'}">${brl(parcial)}</div><div class="text-xs font-label font-bold ${parcial >= 0 ? 'text-secondary' : 'text-error'}">${pctF(pParc)} de margem</div></div></div>`
@@ -697,7 +699,7 @@
     $$('button').forEach(b => { if (/Editar/.test(b.textContent) && !g) b.style.display = 'none'; });
     if (!g) { const b = $('#btn-registrar-venda'); if (b) b.style.display = 'none'; const x = $('#btn-excluir-veiculo'); if (x) x.style.display = 'none'; }
     // Vendedor: sem análise financeira, origem do capital, custos, resultado e bloco de exclusão
-    if (!g) {
+    if (!vf) {
       ['2. Análise FIPE', '3. Origem do Capital', '4. Custos Adicionais', '5. Resultado da Operação'].forEach(t => {
         const el = secao(t); if (el) el.style.display = 'none';
       });

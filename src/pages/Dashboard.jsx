@@ -1,3 +1,4 @@
+import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
 import { DB_CSS } from "../components/dbEstilos";
 import Estoque from "./Estoque";
@@ -85,7 +86,9 @@ function TotalPatioVendedor() {
 
 export default function Dashboard() {
   const { perfil } = useAuth();
-  const gestao = GESTAO.includes(perfil?.papel);
+  const perm = usePermissaoPropria();
+  // gestão do dashboard exige o papel de gestão e a permissão de valores financeiros
+  const gestao = GESTAO.includes(perfil?.papel) && perm.podeVer("ver_valores_financeiros");
   const [veiculos, setVeiculos] = useState([]);
   const [vendas, setVendas] = useState([]);
   const [custos, setCustos] = useState([]);

@@ -1,3 +1,4 @@
+import { usePermissaoPropria } from "../lib/permissoes";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo, podeFinanceiro, emitidoPor } from "../lib/relatorioPdf";
 // sem-rascunho: a tela e o design do HTML (iframe); dados e acoes passam pelo sistema
@@ -53,6 +54,8 @@ export default function VeiculoDetalheVisual() {
   const { perfil, sessao } = useAuth();
   const papel = perfil?.papel;
   const gestao = papel !== "vendedor";
+  const perm = usePermissaoPropria();
+  const financeiro = perm.podeVer("ver_valores_financeiros");
   const frame = useRef(null);
   const cache = useRef(null);
   const [erro, setErro] = useState(null);
@@ -61,8 +64,8 @@ export default function VeiculoDetalheVisual() {
   const enviar = useCallback(() => {
     if (!cache.current) return;
     const vendido = (cache.current?.vendas?.length ?? 0) > 0 || cache.current?.veiculo?.status === "vendido";
-    frame.current?.contentWindow?.postMessage({ type: "dados", ...cache.current, gestao, vendido, editaVendido: ["admin_master", "proprietario"].includes(papel), regraJuros: calcularRegraJuros({ financiamento: cache.current?.financiamento, aquisicao: cache.current?.veiculo?.data_aquisicao || cache.current?.veiculo?.criado_em, venda: cache.current?.vendas?.[0]?.data_venda }), itensChecklist: ITENS_CK, docLabels: DOC_LABELS }, window.location.origin);
-  }, [gestao, papel]);
+    frame.current?.contentWindow?.postMessage({ type: "dados", ...cache.current, gestao, financeiro, vendido, editaVendido: ["admin_master", "proprietario"].includes(papel), regraJuros: calcularRegraJuros({ financiamento: cache.current?.financiamento, aquisicao: cache.current?.veiculo?.data_aquisicao || cache.current?.veiculo?.criado_em, venda: cache.current?.vendas?.[0]?.data_venda }), itensChecklist: ITENS_CK, docLabels: DOC_LABELS }, window.location.origin);
+  }, [gestao, financeiro, papel]);
 
   const carregar = useCallback(async () => {
     if (!supabaseConfigurado || !perfil) return;
@@ -70,9 +73,9 @@ export default function VeiculoDetalheVisual() {
     const [vRes, fRes, cRes, finRes, vdRes, ckRes] = await Promise.all([
       supabase.from(tabela).select("*").eq("id", id).maybeSingle(),
       supabase.from("veiculo_fotos").select("id, caminho_storage, ordem_exibicao").eq("veiculo_id", id).order("ordem_exibicao"),
-      gestao ? supabase.from("veiculo_custos").select("id, descricao, valor").eq("veiculo_id", id).order("criado_em") : Promise.resolve({ data: [] }),
-      gestao ? supabase.from("veiculo_financiamentos").select("*").eq("veiculo_id", id).maybeSingle() : Promise.resolve({ data: null }),
-      gestao ? supabase.from("veiculo_vendas").select("id, data_venda, valor_venda, despesas_venda, descontos").eq("veiculo_id", id).order("data_venda", { ascending: false }) : Promise.resolve({ data: [] }),
+      financeiro ? supabase.from("veiculo_custos").select("id, descricao, valor").eq("veiculo_id", id).order("criado_em") : Promise.resolve({ data: [] }),
+      financeiro ? supabase.from("veiculo_financiamentos").select("*").eq("veiculo_id", id).maybeSingle() : Promise.resolve({ data: null }),
+      financeiro ? supabase.from("veiculo_vendas").select("id, data_venda, valor_venda, despesas_venda, descontos").eq("veiculo_id", id).order("data_venda", { ascending: false }) : Promise.resolve({ data: [] }),
       supabase.from("veiculo_checklists").select("*").eq("veiculo_id", id).maybeSingle(),
     ]);
     const veiculo = vRes.data;
@@ -100,7 +103,7 @@ export default function VeiculoDetalheVisual() {
     };
     setErro(null);
     enviar();
-  }, [id, papel, gestao, perfil, enviar]);
+  }, [id, papel, gestao, financeiro, perfil, enviar]);
 
   useEffect(() => { carregar(); }, [carregar]);
 
