@@ -1,3 +1,4 @@
+import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
 import { parseMoeda, mascararReais } from "../lib/moeda";
 import { useEffect, useMemo, useState } from "react";
@@ -23,6 +24,27 @@ const corLucro = (n) => (Number(n) < 0 ? "#b91c1c" : "#059669");
 const dataDias = (dias) => new Date(Date.now() - dias * 86400000).toISOString().slice(0, 10);
 
 export default function Custos() {
+  const perm = usePermissaoPropria();
+  const podeFech = perm.podeVer("ver_fechamento_mensal");
+  const podeRecalc = ["admin_master", "proprietario"].includes(perfil?.papel);
+  const [fechamentos, setFechamentos] = useState([]);
+  const carregarFechamentos = async () => {
+    if (!supabaseConfigurado || !podeFech) return;
+    await supabase.rpc("gerar_fechamentos_pendentes");
+    const { data } = await supabase.from("fechamentos_mensais")
+      .select("id, mes, veiculos_vendidos, receita, investimento_total, juros_total, resultado_liquido, margem_pct, gerado_em")
+      .order("mes", { ascending: false }).limit(24);
+    setFechamentos(data ?? []);
+  };
+  useEffect(() => { carregarFechamentos(); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [podeFech]);
+  const recalcular = async (mes) => {
+    if (!window.confirm("Recalcular este mês com os dados atuais das vendas?")) return;
+    const { error } = await supabase.rpc("recalcular_fechamento_mensal", { p_mes: mes });
+    if (error) { window.alert(error.message); return; }
+    carregarFechamentos();
+  };
+  const fechBRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
   const { perfil } = useAuth();
   const [custos, setCustos] = useState([]);
   const [meta, setMeta] = useState("");
@@ -185,6 +207,38 @@ export default function Custos() {
               <div className="db-kpi"><div className="db-kpi-top"><span className="db-kpi-l">Margem estimada na FIPE</span></div><div className="db-kpi-v" style={{ color: corLucro(estoque.margemFipe) }}>{PCT(estoque.margemFipe)}</div><div className="db-kpi-s">lucro FIPE ÷ potencial FIPE</div></div>
               <div className="db-kpi"><div className="db-kpi-top"><span className="db-kpi-l">Margem estimada acima da FIPE</span></div><div className="db-kpi-v" style={{ color: corLucro(estoque.margemPret) }}>{PCT(estoque.margemPret)}</div><div className="db-kpi-s">lucro pretendido ÷ potencial pretendido</div></div>
             </div>
+          </section>
+
+          <section className="db-card">
+            <DbCabeca Icone={Wallet} titulo="Fechamento mensal" sub="Resumo de cada mês fechado. Gerado sozinho e travado; só administrador e lojista podem recalcular." />
+            {!podeFech && <p className="db-note">Sem permissão para ver os fechamentos.</p>}
+            {podeFech && fechamentos.length === 0 && <p className="db-empty">Nenhum mês fechado ainda.</p>}
+            {podeFech && fechamentos.length > 0 && (
+              <div className="db-tbl-wrap">
+                <table className="db-tbl">
+                  <thead><tr>
+                    <th>Mês</th><th className="db-r">Vendas</th><th className="db-r">Receita</th><th className="db-r">Investimento</th>
+                    <th className="db-r">Juros</th><th className="db-r">Resultado líquido</th><th className="db-r">Margem</th><th>Gerado em</th>
+                    {podeRecalc && <th className="db-r">Ação</th>}
+                  </tr></thead>
+                  <tbody>
+                    {fechamentos.map((f) => (
+                      <tr key={f.id}>
+                        <td style={{ textTransform: "capitalize" }}>{new Date(`${f.mes}T12:00:00`).toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</td>
+                        <td className="db-r">{f.veiculos_vendidos}</td>
+                        <td className="db-r">{fechBRL(f.receita)}</td>
+                        <td className="db-r">{fechBRL(f.investimento_total)}</td>
+                        <td className="db-r">{fechBRL(f.juros_total)}</td>
+                        <td className="db-r" style={{ fontWeight: 800, color: Number(f.resultado_liquido) < 0 ? "#b91c1c" : "#059669" }}>{fechBRL(f.resultado_liquido)}</td>
+                        <td className="db-r">{Number(f.margem_pct || 0).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%</td>
+                        <td>{new Date(f.gerado_em).toLocaleString("pt-BR")}</td>
+                        {podeRecalc && <td className="db-r"><button type="button" className="db-btn-sec" onClick={() => recalcular(f.mes)}>Recalcular</button></td>}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </section>
 
           <section className="db-card">
