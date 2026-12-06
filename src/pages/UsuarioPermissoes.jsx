@@ -9,6 +9,7 @@ import { DB_CSS } from "../components/dbEstilos";
 import { supabase, supabaseConfigurado } from "../lib/supabase";
 import { useAuth } from "../lib/auth";
 import { PERMISSOES, lerPermissoes, gravarPermissoes } from "../lib/permissoes";
+import { useRascunho } from "../lib/rascunho";
 
 const PAPEL = { admin_master: "Administrador", proprietario: "Lojista", gerente: "Gerente", vendedor: "Vendedor" };
 
@@ -18,14 +19,14 @@ export default function UsuarioPermissoes() {
   const { perfil } = useAuth();
   const gestor = ["admin_master", "proprietario"].includes(perfil?.papel);
   const [alvo, setAlvo] = useState(null);
-  const [mapa, setMapa] = useState({});
+  const [mapa, setMapa] = useRascunho(`usr.perm.${id}`, {});
   const [msg, setMsg] = useState(null);
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!gestor || !supabaseConfigurado) return;
     supabase.from("perfis").select("id, nome, papel").eq("id", id).maybeSingle().then(({ data }) => setAlvo(data));
-    lerPermissoes(id).then(setMapa);
+    lerPermissoes(id).then((m) => setMapa((atual) => (Object.keys(atual).length ? atual : m)));
   }, [id, gestor]);
 
   if (!gestor) {
