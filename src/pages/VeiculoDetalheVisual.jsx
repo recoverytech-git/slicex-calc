@@ -1,3 +1,4 @@
+import PontoEquilibrio from "../components/PontoEquilibrio";
 import { usePermissaoPropria } from "../lib/permissoes";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo, podeFinanceiro, emitidoPor } from "../lib/relatorioPdf";
@@ -59,6 +60,7 @@ export default function VeiculoDetalheVisual() {
   const frame = useRef(null);
   const cache = useRef(null);
   const [erro, setErro] = useState(null);
+  const [dadosEq, setDadosEq] = useState(null);
   const uid = sessao?.user?.id;
 
   const enviar = useCallback(() => {
@@ -101,6 +103,7 @@ export default function VeiculoDetalheVisual() {
       checklist: ckRes.data ?? null,
       erro: null,
     };
+    setDadosEq(cache.current);
     setErro(null);
     enviar();
   }, [id, papel, gestao, financeiro, perfil, enviar]);
@@ -286,6 +289,7 @@ export default function VeiculoDetalheVisual() {
 
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
+        <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"
