@@ -1,4 +1,6 @@
+import { useEffect, useState } from "react";
 import { supabase, supabaseConfigurado } from "./supabase";
+import { useAuth } from "./auth";
 
 /** Permissões que podem ser liberadas ao gerente e ao vendedor. */
 export const PERMISSOES = [
@@ -24,4 +26,26 @@ export async function lerPermissoes(usuarioId) {
 export async function gravarPermissoes(usuarioId, mapa) {
   const linhas = PERMISSOES.map((p) => ({ usuario_id: usuarioId, chave: p.chave, ativo: !!mapa[p.chave] }));
   return supabase.from("permissoes_usuario").upsert(linhas, { onConflict: "usuario_id,chave" });
+}
+
+/** Regra de visualização. Administrador e lojista veem tudo. Demais perfis seguem a caixa; sem registro vale o padrão. */
+export function podeVerComMapa(papel, mapa, chave) {
+  if (["admin_master", "proprietario"].includes(papel)) return true;
+  if (mapa && Object.prototype.hasOwnProperty.call(mapa, chave)) return !!mapa[chave];
+  return chave === "ver_veiculo_parado";
+}
+
+/** Permissões do usuário logado. `carregado` indica se já leu o banco; `podeVer(chave)` aplica a regra. */
+export function usePermissaoPropria() {
+  const { perfil } = useAuth();
+  const [mapa, setMapa] = useState(null);
+  useEffect(() => {
+    if (!perfil?.id) return;
+    lerPermissoes(perfil.id).then(setMapa);
+  }, [perfil?.id]);
+  const papel = perfil?.papel;
+  return {
+    carregado: mapa !== null || ["admin_master", "proprietario"].includes(papel),
+    podeVer: (chave) => podeVerComMapa(papel, mapa || {}, chave),
+  };
 }

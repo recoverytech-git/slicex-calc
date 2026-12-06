@@ -1,3 +1,4 @@
+import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
 import { calcularResumo } from "../lib/calculos";
 // sem-rascunho: lista e resumo ficam no documento do design (iframe); os dados vem do banco pelo sistema
@@ -28,7 +29,9 @@ const ROTULO = { em_preparacao: "Em preparação", disponivel: "Disponível", re
 
 export default function Estoque() {
   const { perfil } = useAuth();
-  const vendedor = perfil?.papel === "vendedor";
+  // Valores financeiros seguem a permissão do usuário (administrador e lojista sempre veem)
+  const perm = usePermissaoPropria();
+  const vendedor = !perm.podeVer("ver_valores_financeiros");
   const navigate = useNavigate();
   const marca = useMarca();
   const frame = useRef(null);
@@ -43,7 +46,7 @@ export default function Estoque() {
   const statsRef = useRef(stats);
   statsRef.current = stats;
   const papelRef = useRef(perfil?.papel ?? null);
-  papelRef.current = perfil?.papel ?? null;
+  papelRef.current = vendedor ? "vendedor" : (perfil?.papel ?? null);
   const marcaRef = useRef(marca);
   marcaRef.current = marca;
 
@@ -174,7 +177,7 @@ export default function Estoque() {
     const logo = await carregarLogo(marcaRef.current?.logo_claro || logoPadrao);
     const presentes = Object.keys(ROTULO).filter((st) => ativa.some((v) => v.status === st));
     const todos = exportacao.escolhidos.length === presentes.length;
-    buildEstoquePDF({ jsPDF, autoTable, itens: lista.map((v) => linhaRelatorio(v, relatorioRef.current)), rotulos: ROTULO, logo, financeiro: podeFinanceiro(perfil?.papel), emitido: emitidoPor(perfil) })
+    buildEstoquePDF({ jsPDF, autoTable, itens: lista.map((v) => linhaRelatorio(v, relatorioRef.current)), rotulos: ROTULO, logo, financeiro: !vendedor, emitido: emitidoPor(perfil) })
       .save(todos ? "estoque-todos.pdf" : "estoque-selecionados.pdf");
   };
 
