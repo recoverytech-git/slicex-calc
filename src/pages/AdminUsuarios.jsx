@@ -1,3 +1,4 @@
+import { PERMISSOES, lerPermissoes, gravarPermissoes } from "../lib/permissoes";
 import { ESTILOS_USUARIOS } from "./admin-usuarios-estilos";
 import { useRascunho } from "../lib/rascunho";
 import { useEffect, useState, useCallback } from "react";
@@ -37,6 +38,11 @@ export default function AdminUsuarios() {
   const [form, setForm] = useRascunho("usr.form", FORM_VAZIO, { ignorar: ["senha"] });
   const [salvando, setSalvando] = useState(false);
   const [editando, setEditando] = useState(null);
+  const [permsEdit, setPermsEdit] = useState({});
+  useEffect(() => {
+    if (editando?.id) lerPermissoes(editando.id).then(setPermsEdit);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [editando?.id]);
   const [pagina, setPagina] = useState(1);
 
   const carregar = useCallback(async () => {
@@ -127,6 +133,10 @@ export default function AdminUsuarios() {
         p_endereco: editando.org_endereco,
       });
       if (erroLoja) { setMsg({ tipo: "erro", texto: erroLoja }); return; }
+    }
+    if (["gerente", "vendedor"].includes(editando.papel)) {
+      const { error: erroPerm } = await gravarPermissoes(editando.id, permsEdit);
+      if (erroPerm) { setMsg({ tipo: "erro", texto: erroPerm.message }); return; }
     }
     setEditando(null);
     setMsg({ tipo: "ok", texto: "Dados atualizados." });
@@ -418,6 +428,25 @@ export default function AdminUsuarios() {
                     {["admin_master", "proprietario", "gerente", "vendedor"].map((p) => <option key={p} value={p} disabled={!papeis.includes(p)}>{ROTULO[p]}</option>)}
                   </select>
                 </div>
+                {["gerente", "vendedor"].includes(editando.papel) && (
+                  <div className="md:col-span-2 space-y-3 rounded-2xl border border-outline-variant/30 bg-surface-container-lowest p-4">
+                    <div className="font-label text-[11px] font-bold uppercase tracking-wider text-outline">Permissões de visualização</div>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {PERMISSOES.map((p) => (
+                        <label key={p.chave} className="flex cursor-pointer items-start gap-3 rounded-xl border border-outline-variant/30 p-3">
+                          <input type="checkbox" className="mt-1 h-4 w-4" checked={!!permsEdit[p.chave]} onChange={() => setPermsEdit((m) => ({ ...m, [p.chave]: !m[p.chave] }))} />
+                          <span>
+                            <span className="block text-sm font-semibold text-on-surface">{p.titulo}</span>
+                            <span className="block text-xs text-on-surface-variant">{p.dica}</span>
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {["admin_master", "proprietario"].includes(editando.papel) && (
+                  <p className="md:col-span-2 text-xs text-on-surface-variant">Administrador e lojista sempre veem todas as informações; as permissões não se aplicam a este perfil.</p>
+                )}
                 {editando.papel === "proprietario" && editando.organizacao_id && (
                   <>
                     <div className="flex flex-col gap-1.5">
