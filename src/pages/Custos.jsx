@@ -26,7 +26,6 @@ const dataDias = (dias) => new Date(Date.now() - dias * 86400000).toISOString().
 export default function Custos() {
   const perm = usePermissaoPropria();
   const podeFech = perm.podeVer("ver_fechamento_mensal");
-  const podeRecalc = ["admin_master", "proprietario"].includes(perfil?.papel);
   const [fechamentos, setFechamentos] = useState([]);
   const carregarFechamentos = async () => {
     if (!supabaseConfigurado || !podeFech) return;
@@ -46,6 +45,7 @@ export default function Custos() {
   const fechBRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
   const { perfil } = useAuth();
+  const podeRecalc = ["admin_master", "proprietario"].includes(perfil?.papel);
   const [custos, setCustos] = useState([]);
   const [meta, setMeta] = useState("");
   const [veiculos, setVeiculos] = useState([]);
