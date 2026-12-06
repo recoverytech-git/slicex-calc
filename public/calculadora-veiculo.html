@@ -965,7 +965,7 @@
 
     // 1) Ponto de equilíbrio (azul)
     if (fin && p.equilibrio !== false && compra > 0) {
-      const linhas = prazos.map(d => { const j = jurosEm(diasHoje + d); const min = compra + cu + j; return { d, j, min, folga: pret > 0 ? pret - min : null, vsF: fipe > 0 ? min - fipe : null }; });
+      const linhas = prazos.map(d => { const j = jurosEm(d); const min = compra + cu + j; return { d, j, min, folga: pret > 0 ? pret - min : null, vsF: fipe > 0 ? min - fipe : null }; });
       html += cartaoAnalise('azul', 'balance', 'Ponto de equilíbrio', 'Preço mínimo para não ter prejuízo, por prazo', tabelaAnalise(['Prazo', 'Juros no prazo', 'Preço mínimo', 'Folga sobre o pretendido', 'Diferença para a FIPE'], linhas.map(l => [
         rotPrazo(l.d), brl(l.j), '<b class="text-slate-900">' + brl(l.min) + '</b>',
         l.folga == null ? '—' : '<b class="' + (l.folga < 0 ? 'text-red-600' : 'text-emerald-700') + '">' + brl(l.folga) + '</b>',
@@ -975,9 +975,9 @@
 
     // 2) Projeção de J.E.T (âmbar)
     if (fin && p.jet !== false && (jm > 0 || fn)) {
-      const linhas = [{ rot: 'Até hoje', dias: diasHoje, data: hoje.toLocaleDateString('pt-BR') }].concat(prazos.map(d => ({ rot: rotPrazo(d), dias: diasHoje + d, data: dataMais(d) })));
-      html += cartaoAnalise('ambar', 'calendar_month', 'Projeção de J.E.T', 'Juros acumulados até hoje e nos próximos prazos, a partir da data atual', tabelaAnalise(['Horizonte', 'Data', 'Dias', 'Juros acumulados', 'Por dia'], linhas.map(l => [
-        l.rot, l.data, String(l.dias), '<b class="text-amber-700">' + brl(jurosEm(l.dias)) + '</b>', unica ? brl(diario) : '—'
+      const linhas = [{ rot: 'Até hoje', dias: diasHoje, data: hoje.toLocaleDateString('pt-BR'), periodo: jurosEm(diasHoje), acumulado: jurosEm(diasHoje) }].concat(prazos.map(d => ({ rot: rotPrazo(d), dias: d, data: dataMais(d), periodo: jurosEm(d), acumulado: jurosEm(diasHoje + d) })));
+      html += cartaoAnalise('ambar', 'calendar_month', 'Projeção de J.E.T', 'Juros do período e acumulado total desde a aquisição' + (unica ? ' · ' + brl(diario) + ' por dia' : ''), tabelaAnalise(['Horizonte', 'Data', 'Dias', 'Juros do período', 'Acumulado total'], linhas.map(l => [
+        l.rot, l.data, String(l.dias), '<b class="text-amber-700">' + brl(l.periodo) + '</b>', '<b class="text-slate-900">' + brl(l.acumulado) + '</b>'
       ])) + (unica ? '' : '<p class="mt-3 text-xs text-slate-500">Sem juros diário: financiamento com mais de 1 parcela ou sem financiamento. O valor é o juros do contrato.</p>'));
     }
 
