@@ -1,3 +1,4 @@
+import ProjecaoJet from "../components/ProjecaoJet";
 import PontoEquilibrio from "../components/PontoEquilibrio";
 import { usePermissaoPropria } from "../lib/permissoes";
 import logoPadrao from "../assets/logo.png";
@@ -290,6 +291,7 @@ export default function VeiculoDetalheVisual() {
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
         <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
+        <ProjecaoJet jm={dadosEq?.financiamento?.total_juros} parcelas={dadosEq?.financiamento?.quantidade_parcelas} inicio={dadosEq?.veiculo?.data_aquisicao || dadosEq?.veiculo?.criado_em} financeiro={financeiro} />
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"

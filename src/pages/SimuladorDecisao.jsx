@@ -1,3 +1,4 @@
+import ProjecaoJet from "../components/ProjecaoJet";
 import SimulacaoDesconto from "../components/SimulacaoDesconto";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo } from "../lib/relatorioPdf";
@@ -330,6 +331,7 @@ export default function SimuladorDecisao() {
           </section>
 
           {cardObservacoes}
+          <ProjecaoJet jm={r.financiado?.juros ?? 0} parcelas={num("meses") || null} padraoHoje titulo="Projeção de J.E.T da simulação" sub="Simulação começa hoje: juros do financiamento até a data escolhida" />
           <SimulacaoDesconto fipe={num("fipe")} compra={num("compra")} pretendido={num("pretendido")} custos={num("custos")} juros={r.financiado?.juros ?? 0} />
           {temValores ? (
             <div className="sd-results">
