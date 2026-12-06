@@ -17,10 +17,19 @@ export default function Sino() {
   const carregar = async () => {
     if (!supabaseConfigurado || !sessao) return;
     const { data } = await supabase.from("notificacoes")
-      .select("id, titulo, mensagem, link_ref, lida, lida_em, criado_em")
+      .select("id, titulo, mensagem, link_ref, lida, lida_em, vista, criado_em")
       .order("criado_em", { ascending: false }).limit(50);
     setItens(data ?? []);
   };
+
+  // gera os alertas (idempotente) ao entrar e a cada 10 minutos
+  useEffect(() => {
+    if (!sessao || !supabaseConfigurado) return;
+    supabase.rpc("gerar_alertas_org").then(() => carregar());
+    const t = setInterval(() => supabase.rpc("gerar_alertas_org"), 10 * 60 * 1000);
+    return () => clearInterval(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sessao]);
 
   useEffect(() => {
     carregar();
@@ -32,7 +41,8 @@ export default function Sino() {
   if (!sessao) return null;
 
   const visiveis = itens.filter(visivel);
-  const naoLidas = visiveis.filter((i) => !i.lida).length;
+  // contador conta notificações ainda não vistas (abrir o sino marca como vistas)
+  const naoLidas = visiveis.filter((i) => !i.vista).length;
 
   const marcar = async (ids) => {
     if (!ids.length) return;
@@ -41,6 +51,15 @@ export default function Sino() {
       const agora = new Date().toISOString();
       setItens((prev) => prev.map((i) => (ids.includes(i.id) ? { ...i, lida: true, lida_em: agora } : i)));
     }
+  };
+
+  const marcarVistas = async () => {
+    if (!supabaseConfigurado || !sessao) return;
+    const pendentes = itens.filter((i) => !i.vista).map((i) => i.id);
+    if (!pendentes.length) return;
+    const agora = new Date().toISOString();
+    const { error } = await supabase.from("notificacoes").update({ vista: true, vista_em: agora }).in("id", pendentes);
+    if (!error) setItens((prev) => prev.map((i) => (pendentes.includes(i.id) ? { ...i, vista: true, vista_em: agora } : i)));
   };
 
   const abrir = async (n) => {
@@ -58,12 +77,12 @@ export default function Sino() {
 
   return (
     <div style={{ position: "relative", marginLeft: "auto" }}>
-      <button type="button" onClick={() => setAberto((v) => !v)}
+      <button type="button" onClick={() => { if (!aberto) marcarVistas(); setAberto((v) => !v); }}
         aria-label={`Notificações${naoLidas ? `, ${naoLidas} não lidas` : ""}`}
         style={{ position: "relative", width: 36, height: 36, borderRadius: "var(--r-sm)", border: "1px solid var(--border-strong)", background: "var(--surface)", color: "var(--text)", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
         <Bell size={16} />
         {naoLidas > 0 && (
-          <span style={{ position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, padding: "0 4px", borderRadius: 999, background: "#4493F8", color: "#ffffff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
+          <span style={{ position: "absolute", top: -4, right: -4, minWidth: 18, height: 18, padding: "0 4px", borderRadius: 999, background: "#dc2626", color: "#ffffff", fontSize: 10, fontWeight: 800, display: "flex", alignItems: "center", justifyContent: "center" }}>
             {naoLidas > 9 ? "9+" : naoLidas}
           </span>
         )}
