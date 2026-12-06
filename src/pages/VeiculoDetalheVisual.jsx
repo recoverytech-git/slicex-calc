@@ -292,19 +292,20 @@ export default function VeiculoDetalheVisual() {
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
         <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
-        {financeiro && dadosEq?.veiculo && (
-          <details style={{ margin: "0 16px 12px" }}>
-            <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 700, color: "var(--text-dim)", padding: "6px 0" }}>Simulação de desconto</summary>
+        <div className="cc-novo space-y-3 px-4 pt-3">
+          <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
+          <ProjecaoJet jm={dadosEq?.financiamento?.total_juros} parcelas={dadosEq?.financiamento?.quantidade_parcelas} inicio={dadosEq?.veiculo?.data_aquisicao || dadosEq?.veiculo?.criado_em} financeiro={financeiro} titulo="Projeção de J.E.T" sub="Juros acumulados até hoje e nos próximos prazos, a partir da data atual" />
+          {financeiro && dadosEq?.veiculo && (
             <SimulacaoDesconto
+              colapsavel
               fipe={dadosEq.veiculo.valor_fipe}
               compra={dadosEq.veiculo.preco_compra}
               pretendido={dadosEq.veiculo.preco_venda_pretendido}
               custos={(dadosEq.custos || []).reduce((t, c) => t + Number(c.valor || 0), 0)}
-              juros={dadosEq.financiamento ? (Number(dadosEq.financiamento.quantidade_parcelas) === 1 ? (Number(dadosEq.financiamento.total_juros || 0) / 30) * 30 : Number(dadosEq.financiamento.total_juros || 0)) : 0}
+              juros={dadosEq.financiamento ? (Number(dadosEq.financiamento.quantidade_parcelas) === 1 ? Number(dadosEq.financiamento.total_juros || 0) : Number(dadosEq.financiamento.total_juros || 0)) : 0}
             />
-          </details>
-        )}
-        <ProjecaoJet jm={dadosEq?.financiamento?.total_juros} parcelas={dadosEq?.financiamento?.quantidade_parcelas} inicio={dadosEq?.veiculo?.data_aquisicao || dadosEq?.veiculo?.criado_em} financeiro={financeiro} />
+          )}
+        </div>
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"

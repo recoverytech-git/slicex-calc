@@ -1,57 +1,73 @@
-import { useState } from "react";
 import { CalendarDays } from "lucide-react";
-import DbCabeca from "./DbCabeca";
+import CartaoCalc from "./CartaoCalc";
 import { usePermissaoPropria } from "../lib/permissoes";
-import { projecaoJet } from "../lib/projecaoJet";
+import { projecaoJet, PRAZOS_JET } from "../lib/projecaoJet";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const pad = (n) => String(n).padStart(2, "0");
-const hojeISO = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const daqui = (dias) => { const d = new Date(); d.setDate(d.getDate() + dias); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
-const LABEL_DB = { fontSize: 12, fontWeight: 700, color: "var(--text-dim)", display: "block", marginBottom: 6 };
-const KPI_SD = { background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 14, padding: "14px 16px" };
+const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const fmtData = (s) => new Date(`${s}T12:00:00`).toLocaleDateString("pt-BR");
 
 /**
- * Quanto o veículo (ou a simulação) terá de juros até a data escolhida.
- * variante "sd": cartão do Simulador (classes sd-*). Padrão "db": páginas de detalhe.
+ * J.E.T automático: juros acumulados até hoje e a projeção para 30, 60, 90, 180 e 360 dias a partir da data atual.
+ * inicio: data de aquisição (veículo) ou de hoje (simulação). Visível pela permissão "projeção de J.E.T".
  */
-export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, titulo = "Projeção de J.E.T", sub = "Juros até a data escolhida, pela regra do juros diário", padraoHoje = false, variante = "db", style }) {
+export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, titulo = "Projeção de J.E.T", sub = "Juros acumulados até hoje e nos próximos prazos", variante = "calc", embutido = false }) {
   const perm = usePermissaoPropria();
-  const [ate, setAte] = useState(padraoHoje ? hojeISO() : daqui(30));
   if (!financeiro || !perm.podeVer("ver_projecao_jet")) return null;
-  const sd = variante === "sd";
-  const inicioISO = inicio ? String(inicio).slice(0, 10) : hojeISO();
-  const r = projecaoJet({ jm, parcelas: parcelas == null ? null : Number(parcelas), inicio: inicioISO, ate });
-  const desde = new Date(`${inicioISO}T12:00:00`).toLocaleDateString("pt-BR");
 
-  return (
-    <section className={sd ? "sd-card" : "db-card"} style={sd ? { marginBottom: 18, ...style } : { margin: "0 16px 12px", padding: "12px 16px", ...style }}>
-      {sd ? (
-        <div className="sd-head">
-          <div className="sd-icon"><CalendarDays size={18} /></div>
-          <div><h2 className="sd-h2">{titulo}</h2><p className="sd-hsub">{sub}</p></div>
-        </div>
-      ) : (
-        <DbCabeca Icone={CalendarDays} titulo={titulo} sub={sub} />
-      )}
-      <div style={{ display: "grid", gap: 14, gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", marginTop: 14 }}>
-        <div>
-          <label className={sd ? "sd-label" : undefined} style={sd ? undefined : LABEL_DB} htmlFor="proj-ate">Projetar até</label>
-          <input id="proj-ate" type="date" className={sd ? "sd-input" : "db-input"} value={ate} onChange={(e) => setAte(e.target.value)} />
-        </div>
-        <div style={sd ? KPI_SD : undefined} className={sd ? undefined : "db-kpi"}>
-          <span className={sd ? "sd-label" : "db-kpi-l"}>Dias contados</span>
-          <div className={sd ? undefined : "db-kpi-v"} style={sd ? { fontSize: 22, fontWeight: 800, color: "#0f172a", marginTop: 4 } : undefined}>{r.dias}</div>
-          <div className={sd ? undefined : "db-kpi-s"} style={sd ? { fontSize: 12, color: "#64748b", marginTop: 2 } : undefined}>desde {desde}</div>
-        </div>
-        <div style={sd ? KPI_SD : undefined} className={sd ? undefined : "db-kpi"}>
-          <span className={sd ? "sd-label" : "db-kpi-l"}>Juros até a data</span>
-          <div className={sd ? undefined : "db-kpi-v"} style={sd ? { fontSize: 22, fontWeight: 800, color: "#b45309", marginTop: 4 } : undefined}>{BRL(r.juros)}</div>
-          <div className={sd ? undefined : "db-kpi-s"} style={sd ? { fontSize: 12, color: "#64748b", marginTop: 2 } : undefined}>
-            {r.aplica ? `${BRL(r.diario)} por dia` : "sem juros diário (mais de 1 parcela ou sem financiamento)"}
-          </div>
-        </div>
-      </div>
-    </section>
+  const hoje = new Date();
+  const hojeISO = iso(hoje);
+  const inicioISO = inicio ? String(inicio).slice(0, 10) : hojeISO;
+  const par = parcelas == null ? null : Number(parcelas);
+
+  const horizontes = [{ rot: "Até hoje", ate: hojeISO }, ...PRAZOS_JET.map((d) => {
+    const dt = new Date(hoje);
+    dt.setDate(dt.getDate() + d);
+    return { rot: d === 360 ? "360 dias (1 ano)" : `${d} dias`, ate: iso(dt) };
+  })];
+  const linhas = horizontes.map((h) => {
+    const r = projecaoJet({ jm, parcelas: par, inicio: inicioISO, ate: h.ate });
+    return { ...h, juros: r.juros, dias: r.dias, diario: r.diario, aplica: r.aplica };
+  });
+  const semDiario = linhas.length && !linhas[0].aplica;
+
+  const tabela = (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            <th className="py-2 font-bold">Horizonte</th>
+            <th className="py-2 font-bold">Data</th>
+            <th className="py-2 text-right font-bold">Dias</th>
+            <th className="py-2 text-right font-bold">Juros acumulados</th>
+            <th className="py-2 text-right font-bold">Por dia</th>
+          </tr>
+        </thead>
+        <tbody>
+          {linhas.map((l) => (
+            <tr key={l.rot} className="border-t border-slate-100">
+              <td className="py-2.5 font-semibold text-slate-800">{l.rot}</td>
+              <td className="py-2.5 text-slate-600">{fmtData(l.ate)}</td>
+              <td className="py-2.5 text-right tabular-nums text-slate-600">{l.dias}</td>
+              <td className="py-2.5 text-right font-bold tabular-nums text-amber-700">{BRL(l.juros)}</td>
+              <td className="py-2.5 text-right tabular-nums text-slate-500">{l.aplica ? BRL(l.diario) : "—"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {semDiario && <p className="mt-3 text-xs text-slate-500">Sem juros diário: financiamento com mais de 1 parcela ou sem financiamento. O valor é o juros do contrato.</p>}
+    </div>
   );
+
+  if (embutido) {
+    return (
+      <div>
+        <div className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-800"><CalendarDays size={15} className="text-brand-600" /> {titulo}</div>
+        <p className="mb-3 text-xs text-slate-500">{sub}</p>
+        {tabela}
+      </div>
+    );
+  }
+  return <CartaoCalc icone={CalendarDays} titulo={titulo}><p className="mb-3 text-xs text-slate-500">{sub}</p>{tabela}</CartaoCalc>;
 }

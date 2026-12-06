@@ -13,3 +13,6 @@ export function projecaoJet({ jm = 0, parcelas = null, inicio, ate }) {
   const diario = J / 30;
   return { dias, juros: diario * dias, diario, aplica: true };
 }
+
+/** Prazos da projeção automática do J.E.T (a partir da data atual). */
+export const PRAZOS_JET = [30, 60, 90, 180, 360];

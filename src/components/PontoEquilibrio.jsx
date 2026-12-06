@@ -1,6 +1,5 @@
-import { useState } from "react";
-import { Scale, ChevronDown, ChevronUp } from "lucide-react";
-import DbCabeca from "./DbCabeca";
+import { Scale } from "lucide-react";
+import CartaoCalc from "./CartaoCalc";
 import { usePermissaoPropria } from "../lib/permissoes";
 import { pontoEquilibrio } from "../lib/equilibrio";
 
@@ -9,7 +8,6 @@ const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", c
 /** Preço mínimo para não ter prejuízo, por prazo. Visível pela permissão "ponto de equilíbrio" e pelos valores financeiros. */
 export default function PontoEquilibrio({ veiculo, financiamento, custos, financeiro }) {
   const perm = usePermissaoPropria();
-  const [aberto, setAberto] = useState(false);
   if (!financeiro || !perm.podeVer("ver_ponto_equilibrio") || !veiculo) return null;
   const totalCustos = (custos || []).reduce((s, c) => s + Number(c.valor || 0), 0);
   const rows = pontoEquilibrio({
@@ -21,32 +19,34 @@ export default function PontoEquilibrio({ veiculo, financiamento, custos, financ
     pretendido: veiculo.preco_venda_pretendido,
   });
   return (
-    <section className="db-card" style={{ margin: "0 16px 12px", padding: "12px 16px" }}>
-      <button type="button" onClick={() => setAberto((v) => !v)} aria-expanded={aberto}
-        style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", background: "none", border: 0, padding: 0, cursor: "pointer", color: "var(--text)" }}>
-        <DbCabeca Icone={Scale} titulo="Ponto de equilíbrio" sub="Preço mínimo para não ter prejuízo, por prazo" />
-        {aberto ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-      </button>
-      {aberto && (
-        <div className="db-tbl-wrap" style={{ marginTop: 10 }}>
-          <table className="db-tbl">
-            <thead><tr><th>Prazo</th><th className="db-r">Juros no prazo</th><th className="db-r">Preço mínimo</th><th className="db-r">Folga sobre o pretendido</th><th className="db-r">Diferença para a FIPE</th></tr></thead>
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.prazo}>
-                  <td>{r.prazo === 360 ? "360 dias (1 ano)" : `${r.prazo} dias`}</td>
-                  <td className="db-r">{BRL(r.juros)}</td>
-                  <td className="db-r" style={{ fontWeight: 800 }}>{BRL(r.minimo)}</td>
-                  <td className="db-r" style={{ color: r.folgaPretendido == null ? "var(--text-mute)" : r.folgaPretendido < 0 ? "#b91c1c" : "#059669", fontWeight: 700 }}>
-                    {r.folgaPretendido == null ? "—" : BRL(r.folgaPretendido)}
-                  </td>
-                  <td className="db-r">{r.vsFipe == null ? "—" : BRL(r.vsFipe)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </section>
+    <CartaoCalc icone={Scale} titulo="Ponto de equilíbrio" colapsavel>
+      <p className="mb-3 text-xs text-slate-500">Preço mínimo para não ter prejuízo, por prazo.</p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-[11px] font-bold uppercase tracking-wider text-slate-500">
+              <th className="py-2 font-bold">Prazo</th>
+              <th className="py-2 text-right font-bold">Juros no prazo</th>
+              <th className="py-2 text-right font-bold">Preço mínimo</th>
+              <th className="py-2 text-right font-bold">Folga sobre o pretendido</th>
+              <th className="py-2 text-right font-bold">Diferença para a FIPE</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.prazo} className="border-t border-slate-100">
+                <td className="py-2.5 font-semibold text-slate-800">{r.prazo === 360 ? "360 dias (1 ano)" : `${r.prazo} dias`}</td>
+                <td className="py-2.5 text-right tabular-nums text-slate-600">{BRL(r.juros)}</td>
+                <td className="py-2.5 text-right font-bold tabular-nums text-slate-900">{BRL(r.minimo)}</td>
+                <td className={`py-2.5 text-right font-bold tabular-nums ${r.folgaPretendido == null ? "text-slate-400" : r.folgaPretendido < 0 ? "text-red-600" : "text-emerald-700"}`}>
+                  {r.folgaPretendido == null ? "—" : BRL(r.folgaPretendido)}
+                </td>
+                <td className="py-2.5 text-right tabular-nums text-slate-600">{r.vsFipe == null ? "—" : BRL(r.vsFipe)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </CartaoCalc>
   );
 }
