@@ -162,7 +162,7 @@ export default function VeiculoDetalheVisual() {
             // compra alterada com financiamento: recalcula e grava compra + financiamento + parcelas numa só transação
             const finAtual = cache.current?.financiamento;
             if (finAtual && payload.preco_compra != null && compraAntiga != null && payload.preco_compra !== compraAntiga) {
-              const rc = recalcularFinanciamento({ fin: finAtual, compraAntiga, compraNova: payload.preco_compra });
+              const rc = recalcularFinanciamento({ fin: finAtual, compraNova: payload.preco_compra });
               if (rc && rc.erro) alert(rc.erro);
               if (rc && !rc.erro) {
                 const { error: eRpc } = await supabase.rpc("alterar_compra_financiamento", {

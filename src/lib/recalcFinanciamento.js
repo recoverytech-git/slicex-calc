@@ -2,22 +2,14 @@ import { calcPrice, calcSAC } from "./financiamento";
 
 /**
  * Recalcula o financiamento quando o valor de compra muda.
- * Entrada: a guardada no financiamento; se não houver, deduzida de compra antiga - valor financiado,
- * somente quando isso for consistente (a compra antiga não pode ser menor que o valor financiado).
- * Retorna null, com o motivo, quando não é possível recalcular com segurança.
+ * Regra: valor financiado = compra - entrada. Sem entrada registrada, a entrada é zero (financiado = compra).
  */
-export function recalcularFinanciamento({ fin, compraAntiga, compraNova }) {
+export function recalcularFinanciamento({ fin, compraNova }) {
   const taxa = Number(fin.taxa_juros_percentual);
   const n = Number(fin.quantidade_parcelas);
   const sac = fin.sistema_amortizacao === "sac";
-  const vf = Number(fin.valor_financiado) || 0;
-  let entrada;
-  if (fin.entrada != null) {
-    entrada = Number(fin.entrada);
-  } else {
-    if (!(Number(compraAntiga) >= vf)) return { erro: "A compra anterior não é compatível com o valor financiado. Informe a entrada deste veículo." };
-    entrada = Number(compraAntiga) - vf;
-  }
+  // regra: sem entrada, o valor financiado é igual ao valor de compra
+  const entrada = fin.entrada != null ? Number(fin.entrada) : 0;
   const pv = Number(compraNova) - entrada;
   if (!(pv > 0) || !(n > 0) || isNaN(taxa)) return { erro: "Não foi possível calcular o financiamento com esses valores." };
   const rows = sac ? calcSAC(pv, taxa, n) : calcPrice(pv, taxa, n);
