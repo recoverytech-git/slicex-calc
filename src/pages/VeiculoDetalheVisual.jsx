@@ -1,3 +1,4 @@
+import { jurosAcumuladoVeiculo } from "../lib/juros";
 import SimulacaoDesconto from "../components/SimulacaoDesconto";
 import ProjecaoJet from "../components/ProjecaoJet";
 import PontoEquilibrio from "../components/PontoEquilibrio";
@@ -301,7 +302,7 @@ export default function VeiculoDetalheVisual() {
               compra={dadosEq.veiculo.preco_compra}
               pretendido={dadosEq.veiculo.preco_venda_pretendido}
               custos={(dadosEq.custos || []).reduce((t, c) => t + Number(c.valor || 0), 0)}
-              juros={dadosEq.financiamento ? (Number(dadosEq.financiamento.quantidade_parcelas) === 1 ? Number(dadosEq.financiamento.total_juros || 0) : Number(dadosEq.financiamento.total_juros || 0)) : 0}
+              juros={dadosEq.financiamento ? jurosAcumuladoVeiculo({ jm: dadosEq.financiamento.total_juros, parcelas: dadosEq.financiamento.quantidade_parcelas, inicio: dadosEq.veiculo?.data_aquisicao || dadosEq.veiculo?.criado_em }) : 0}
             />
           )}
         </div>
