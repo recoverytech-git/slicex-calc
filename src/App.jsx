@@ -14,6 +14,7 @@ import { useMarca } from "./lib/marca";
 const Custos = lazy(() => import("./pages/Custos"));
 const Simulacoes = lazy(() => import("./pages/Simulacoes"));
 const SimulacaoDetalhe = lazy(() => import("./pages/SimulacaoDetalhe"));
+const UsuarioPermissoes = lazy(() => import("./pages/UsuarioPermissoes"));
 const Marketplace = lazy(() => import("./pages/Marketplace"));
 const CatalogoPublicoAdmin = lazy(() => import("./pages/CatalogoPublicoAdmin"));
 const Catalogo = lazy(() => import("./pages/Catalogo"));
@@ -82,6 +83,7 @@ function AnimatedRoutes() {
           <Route path="/custos" element={<RotaPrivada papeis={["admin_master", "proprietario", "gerente"]}><Custos /></RotaPrivada>} />
           <Route path="/simulacoes" element={<RotaPrivada papeis={["admin_master", "proprietario", "gerente"]}><Simulacoes /></RotaPrivada>} />
           <Route path="/simulacoes/:id" element={<RotaPrivada papeis={["admin_master", "proprietario", "gerente"]}><SimulacaoDetalhe /></RotaPrivada>} />
+          <Route path="/usuarios/:id/permissoes" element={<RotaPrivada papeis={["admin_master", "proprietario"]}><UsuarioPermissoes /></RotaPrivada>} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Suspense>
