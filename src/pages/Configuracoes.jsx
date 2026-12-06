@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Settings, Upload, Trash2, Loader2, PanelLeft, PanelTop, Globe, Star, Image as ImageIcon } from "lucide-react";
 import AtualizarCdi from "../components/AtualizarCdi";
+import LimitesAlertas from "../components/LimitesAlertas";
 import Header from "../components/Header";
 import BackLink from "../components/BackLink";
 import PageTransition from "../components/PageTransition";
@@ -161,6 +162,8 @@ export default function Configuracoes() {
           )}
 
           <AtualizarCdi />
+
+          <LimitesAlertas />
 
           <div className="cfg-titulo-grupo">Logomarcas da plataforma</div>
           <p className="db-note" style={{ margin: "-4px 0 12px" }}>Cada cartão mostra onde a imagem aparece. Troque a imagem do lugar que você quer.</p>
