@@ -1,3 +1,4 @@
+import ComparativoMeses from "../components/ComparativoMeses";
 import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
 import { parseMoeda, mascararReais } from "../lib/moeda";
@@ -208,6 +209,8 @@ export default function Custos() {
               <div className="db-kpi"><div className="db-kpi-top"><span className="db-kpi-l">Margem estimada acima da FIPE</span></div><div className="db-kpi-v" style={{ color: corLucro(estoque.margemPret) }}>{PCT(estoque.margemPret)}</div><div className="db-kpi-s">lucro pretendido ÷ potencial pretendido</div></div>
             </div>
           </section>
+
+          <ComparativoMeses />
 
           <section className="db-card">
             <DbCabeca Icone={Wallet} titulo="Fechamento mensal" sub="Resumo de cada mês fechado. Gerado sozinho e travado; só administrador e lojista podem recalcular." />

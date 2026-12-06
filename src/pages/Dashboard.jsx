@@ -1,3 +1,4 @@
+import ComparativoMeses from "../components/ComparativoMeses";
 import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
 import { DB_CSS } from "../components/dbEstilos";
@@ -167,6 +168,7 @@ export default function Dashboard() {
           <VeiculosParados veiculos={veiculos} metricas={jurosEst} />
           <AlertaBaixaPendente />
 
+          {gestao && <ComparativoMeses />}
           {gestao && (
             <>
               {erro && <p className="db-note" style={{ color: "#b91c1c" }}>Não foi possível carregar: {erro}</p>}
