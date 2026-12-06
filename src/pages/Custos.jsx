@@ -1,3 +1,4 @@
+import PrevisaoMeta from "../components/PrevisaoMeta";
 import ComparativoMeses from "../components/ComparativoMeses";
 import { usePermissaoPropria } from "../lib/permissoes";
 import { jurosContratoNoCapital } from "../lib/juros";
@@ -281,6 +282,8 @@ export default function Custos() {
               </div>
             )}
           </section>
+
+          <PrevisaoMeta />
 
           <section className="db-card">
             <DbCabeca Icone={Target} titulo="Meta de lucro líquido" sub="Quanto a loja quer ganhar, líquido, neste mês. O plano usa veículos reais do estoque." />
