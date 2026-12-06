@@ -1,3 +1,4 @@
+import SimulacaoDesconto from "../components/SimulacaoDesconto";
 import logoPadrao from "../assets/logo.png";
 import { carregarLogo } from "../lib/relatorioPdf";
 import { parseMoeda, mascararReais } from "../lib/moeda";
@@ -329,6 +330,7 @@ export default function SimuladorDecisao() {
           </section>
 
           {cardObservacoes}
+          <SimulacaoDesconto fipe={num("fipe")} compra={num("compra")} pretendido={num("pretendido")} custos={num("custos")} juros={r.financiado?.juros ?? 0} />
           {temValores ? (
             <div className="sd-results">
               {bloco("Venda pela FIPE", Car, r.pelaFipe, num("fipe"))}
