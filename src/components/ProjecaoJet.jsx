@@ -21,7 +21,9 @@ export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, t
   const inicioISO = inicio ? String(inicio).slice(0, 10) : hojeISO;
   const par = parcelas == null ? null : Number(parcelas);
 
-  const horizontes = [{ rot: "Até hoje", ate: hojeISO }, ...PRAZOS_JET.map((d) => {
+  // Simulador: a primeira linha são 15 dias de juros a partir de hoje; nas demais telas, o acumulado até hoje
+  const primeiro = variante === "sd" ? { rot: "15 dias", ate: (() => { const d = new Date(hoje); d.setDate(d.getDate() + 15); return iso(d); })() } : { rot: "Até hoje", ate: hojeISO };
+  const horizontes = [primeiro, ...PRAZOS_JET.map((d) => {
     const dt = new Date(hoje);
     dt.setDate(dt.getDate() + d);
     return { rot: d === 360 ? "360 dias (1 ano)" : `${d} dias`, ate: iso(dt) };
