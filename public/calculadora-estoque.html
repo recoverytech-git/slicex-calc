@@ -387,7 +387,8 @@
         .vc-plate { position: absolute; bottom: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 8px; background: rgba(11,28,48,.85); color: #fff; font: 700 11px Inter, sans-serif; letter-spacing: .1em; }
         .vc-body { padding: 14px 16px 0; }
         .vc-title { margin: 0; font: 800 17px 'Plus Jakarta Sans', sans-serif; text-transform: uppercase; color: #0b1c30; letter-spacing: -.01em; }
-        .vc-chips { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 12px; overflow: hidden; }
+        .vc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .vc-chip-juros { background: #fff7ed; color: #b45309; }
         .vc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #eff4ff; color: #434655; font: 600 10px Inter, sans-serif; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
         .vc-chip .material-symbols-outlined { font-size: 14px; }
         .vc-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; padding: 12px 16px 16px; margin-top: 4px; }
@@ -424,7 +425,8 @@
         const estiloAlerta = dias >= 60 ? 'background:#fee2e2;color:#b91c1c;border:1px solid #fca5a5' : dias >= 30 ? 'background:#fef3c7;color:#b45309;border:1px solid #fcd34d' : 'background:#eff4ff;color:#434655;border:1px solid #d3e4fe';
         const icone = dias >= 30 ? 'warning' : 'schedule';
         const alerta = dias == null ? '' : `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap;backdrop-filter:blur(6px);${estiloAlerta}"><span class="material-symbols-outlined" style="font-size:16px">${icone}</span>${dias >= 30 ? 'Parado há ' + dias + ' dias' : dias + ' dias em estoque'}</span>`;
-        const jurosLinha = mostraPlaca && v.juros_diario > 0 ? `<div style="font:600 12px Inter,sans-serif;color:#b45309;margin-top:6px">Juros diário acumulado: ${fmtBRL(v.juros_diario)}</div>` : '';
+        const jurosLinha = '';
+        const jurosChip = mostraPlaca && v.juros_diario > 0 ? `<span class="vc-chip vc-chip-juros"><span class="material-symbols-outlined">percent</span>J.E.T diário ${fmtBRL(v.juros_diario)}</span>` : '';
         const placa = v.placa ? `<span class="vc-plate" style="position:static;margin:0"><span class="vc-dot" style="background:#60a5fa"></span>${esc(v.placa)}</span>` : '';
         return `
         <div class="vc" data-id="${esc(v.id)}" data-status="${esc(v.status)}" data-year="${Number(v.ano_modelo || 0)}" data-price="${Number(v.preco || 0)}" data-search="${esc([v.modelo, mostraPlaca ? v.placa : '', v.ano_modelo, v.marca].filter(Boolean).join(' ').toLowerCase())}" tabindex="0">
@@ -440,6 +442,7 @@
               <span class="vc-chip"><span class="material-symbols-outlined">speed</span>${esc(km)}</span>
               <span class="vc-chip"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
               <span class="vc-chip"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
+              ${jurosChip}
             </div>
             ${jurosLinha}
           </div>
