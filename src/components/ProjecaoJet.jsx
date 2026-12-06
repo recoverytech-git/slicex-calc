@@ -60,6 +60,28 @@ export default function ProjecaoJet({ jm, parcelas, inicio, financeiro = true, t
     </div>
   );
 
+  if (variante === "aba") {
+    return (
+      <div>
+        <div className="mb-2 flex flex-wrap items-center justify-center gap-2 text-center">
+          <span className="text-sm font-bold text-slate-800">{titulo}</span>
+          <span className="rounded-md bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-700 ring-1 ring-amber-200">Juros diário</span>
+        </div>
+        <p className="text-center text-xs text-slate-500">{sub}</p>
+        <div className="mt-4 grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+          {linhas.map((l) => (
+            <div key={l.rot} className="rounded-xl border border-amber-200 bg-amber-50/40 p-3 text-center">
+              <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">{l.rot}</div>
+              <div className="mt-1 text-[11px] text-slate-500">{fmtData(l.ate)}</div>
+              <div className="mt-2 text-base font-extrabold tabular-nums text-slate-900">{BRL(l.juros)}</div>
+              <div className="mt-0.5 text-[11px] text-slate-500">{l.aplica ? `${BRL(l.diario)} por dia · ${l.dias} dias` : `${l.dias} dias`}</div>
+            </div>
+          ))}
+        </div>
+        {semDiario && <p className="mt-4 text-center text-xs text-slate-500">Sem juros diário: financiamento com mais de 1 parcela ou sem financiamento. O valor é o juros do contrato.</p>}
+      </div>
+    );
+  }
   if (embutido) {
     return (
       <div>

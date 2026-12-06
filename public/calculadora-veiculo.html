@@ -927,10 +927,103 @@
     const alvo = e.target.closest('button,[data-ck],[data-ck-group],[data-novo],[data-del-foto],[data-del-custo]');
     if (alvo && !alvo.closest('#status-controle') && !alvo.matches('[data-zoom],[data-path],#btn-export-pdf')) { e.preventDefault(); e.stopPropagation(); }
   }, true);
-  window.addEventListener('message', e => {
+  
+  // ---- Análises (abaixo do checklist): ponto de equilíbrio, projeção de J.E.T e simulação de desconto
+  window.__descontoEstado = window.__descontoEstado || { modo: 'valor', valor: '' };
+  function cartaoAnalise(cor, icone, titulo, sub, corpo, id) {
+    const C = { azul: ['border-blue-500', 'bg-blue-50', 'text-blue-700'], ambar: ['border-amber-500', 'bg-amber-50', 'text-amber-700'], violeta: ['border-violet-500', 'bg-violet-50', 'text-violet-700'] }[cor];
+    return '<section class="rounded-2xl border border-slate-200 bg-white shadow-sm overflow-hidden"' + (id ? ' id="' + id + '"' : '') + '><div class="border-l-4 ' + C[0] + ' px-5 py-4 flex items-start gap-3"><span class="inline-flex h-9 w-9 items-center justify-center rounded-xl ' + C[1] + ' ' + C[2] + '"><span class="material-symbols-outlined text-[20px]">' + icone + '</span></span><div><h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-800">' + titulo + '</h3><p class="text-xs text-slate-500 mt-0.5">' + sub + '</p></div></div><div class="px-5 pb-5 overflow-x-auto">' + corpo + '</div></section>';
+  }
+  function tabelaAnalise(heads, rows) {
+    return '<table class="w-full text-sm"><thead><tr>' + heads.map((h, i) => '<th class="py-2 text-[11px] font-bold uppercase tracking-wider text-slate-500 ' + (i ? 'text-right' : 'text-left') + '">' + h + '</th>').join('') + '</tr></thead><tbody>' + rows.map(r => '<tr class="border-t border-slate-100">' + r.map((c, i) => '<td class="py-2.5 ' + (i ? 'text-right tabular-nums' : 'font-semibold text-slate-800') + '">' + c + '</td>').join('') + '</tr>').join('') + '</tbody></table>';
+  }
+  function renderAnalises() {
+    const s7 = secao('Checklist do Veículo');
+    if (!s7 || !D) return;
+    let host = document.getElementById('analises-host');
+    if (!host) { host = document.createElement('div'); host.id = 'analises-host'; host.className = 'mt-8 space-y-6'; s7.parentNode.insertBefore(host, s7.nextSibling); }
+    const p = D.permissoes || {};
+    const fin = D.financeiro !== false;
+    const v = D.veiculo || {};
+    const brl = n => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(Number(n) || 0);
+    const pct = n => (Number(n) || 0).toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + '%';
+    const compra = Number(v.preco_compra) || 0;
+    const fipe = Number(v.valor_fipe) || 0;
+    const pret = Number(v.preco_venda_pretendido) || 0;
+    const cu = (D.custos || []).reduce((t, c) => t + Number(c.valor || 0), 0);
+    const fn = D.financiamento;
+    const jm = fn ? Number(fn.total_juros) || 0 : 0;
+    const unica = !!fn && Number(fn.quantidade_parcelas) === 1 && jm > 0;
+    const diario = unica ? jm / 30 : 0;
+    const diasHoje = Number((D.regraJuros || {}).dias) || 0;
+    const jurosEm = dias => unica ? diario * dias : jm;
+    const prazos = [30, 60, 90, 180, 360];
+    const rotPrazo = d => d === 360 ? '360 dias (1 ano)' : d + ' dias';
+    const hoje = new Date();
+    const dataMais = d => { const x = new Date(hoje); x.setDate(x.getDate() + d); return x.toLocaleDateString('pt-BR'); };
+    let html = '';
+
+    // 1) Ponto de equilíbrio (azul)
+    if (fin && p.equilibrio !== false && compra > 0) {
+      const linhas = prazos.map(d => { const j = jurosEm(diasHoje + d); const min = compra + cu + j; return { d, j, min, folga: pret > 0 ? pret - min : null, vsF: fipe > 0 ? min - fipe : null }; });
+      html += cartaoAnalise('azul', 'balance', 'Ponto de equilíbrio', 'Preço mínimo para não ter prejuízo, por prazo', tabelaAnalise(['Prazo', 'Juros no prazo', 'Preço mínimo', 'Folga sobre o pretendido', 'Diferença para a FIPE'], linhas.map(l => [
+        rotPrazo(l.d), brl(l.j), '<b class="text-slate-900">' + brl(l.min) + '</b>',
+        l.folga == null ? '—' : '<b class="' + (l.folga < 0 ? 'text-red-600' : 'text-emerald-700') + '">' + brl(l.folga) + '</b>',
+        l.vsF == null ? '—' : brl(l.vsF)
+      ])));
+    }
+
+    // 2) Projeção de J.E.T (âmbar)
+    if (fin && p.jet !== false && (jm > 0 || fn)) {
+      const linhas = [{ rot: 'Até hoje', dias: diasHoje, data: hoje.toLocaleDateString('pt-BR') }].concat(prazos.map(d => ({ rot: rotPrazo(d), dias: diasHoje + d, data: dataMais(d) })));
+      html += cartaoAnalise('ambar', 'calendar_month', 'Projeção de J.E.T', 'Juros acumulados até hoje e nos próximos prazos, a partir da data atual', tabelaAnalise(['Horizonte', 'Data', 'Dias', 'Juros acumulados', 'Por dia'], linhas.map(l => [
+        l.rot, l.data, String(l.dias), '<b class="text-amber-700">' + brl(jurosEm(l.dias)) + '</b>', unica ? brl(diario) : '—'
+      ])) + (unica ? '' : '<p class="mt-3 text-xs text-slate-500">Sem juros diário: financiamento com mais de 1 parcela ou sem financiamento. O valor é o juros do contrato.</p>'));
+    }
+
+    // 3) Simulação de desconto (violeta)
+    if (fin && p.desconto !== false && (fipe > 0 || pret > 0)) {
+      const controles = '<div class="grid gap-4 md:grid-cols-2 mb-4"><div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5" for="desc-modo">Tipo do desconto</label><select id="desc-modo" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"><option value="valor">Em reais (R$)</option><option value="pct">Em porcentagem (%)</option></select></div><div><label class="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1.5" for="desc-valor">Desconto</label><input id="desc-valor" class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm" inputmode="decimal" placeholder="Ex.: 1.500,00"></div></div>';
+      html += cartaoAnalise('violeta', 'percent', 'Simulação de desconto', 'Efeito do desconto no lucro e na margem, com e sem o desconto, para a venda pela FIPE e pelo valor pretendido', controles + '<div id="desc-resultados"></div>', 'sec-desconto');
+    }
+
+    host.innerHTML = html;
+
+    // resultados do desconto (atualizados sem recriar os campos)
+    const atualizaDesconto = () => {
+      const alvo = document.getElementById('desc-resultados');
+      if (!alvo) return;
+      const st = window.__descontoEstado;
+      const valorNum = Number(String(st.valor).replace(/\./g, '').replace(',', '.')) || 0;
+      const desc = base => Math.min(Math.max(st.modo === 'pct' ? base * valorNum / 100 : valorNum, 0), base);
+      const jf = unica ? diario * diasHoje : jm;
+      const bloco = (titulo, base) => {
+        const dd = desc(base); const venda = base - dd;
+        const lSem = base - (compra + cu), lCom = venda - (compra + cu);
+        const fSem = base - (compra + cu + jf), fCom = venda - (compra + cu + jf);
+        const mSem = base > 0 ? lSem / base * 100 : 0, mCom = venda > 0 ? lCom / venda * 100 : 0;
+        const cor = x => x < 0 ? 'text-red-600' : 'text-emerald-700';
+        const linha = (rot, a, b, ca, cb, neg) => '<div class="grid grid-cols-[1.5fr_1fr_1fr] gap-2 border-t border-slate-100 py-2.5 text-sm"><span class="text-slate-600">' + rot + '</span><b class="text-right tabular-nums ' + (ca || 'text-slate-900') + '">' + a + '</b><b class="text-right tabular-nums ' + (cb || 'text-slate-900') + '">' + b + '</b></div>';
+        const cab = '<div class="grid grid-cols-[1.5fr_1fr_1fr] gap-2 pb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500"><span>Indicador</span><span class="text-right">Sem desconto</span><span class="text-right">Com desconto</span></div>';
+        return '<div class="rounded-xl border border-slate-200 p-4"><div class="text-sm font-extrabold text-slate-900">' + titulo + '</div><div class="text-xs text-slate-500 mb-3">base ' + brl(base) + '</div>' + cab
+          + linha('Preço de venda', brl(base), brl(venda))
+          + linha('Lucro líquido (à vista)', brl(lSem), brl(lCom), cor(lSem), cor(lCom))
+          + linha('Margem líquida', pct(mSem), pct(mCom))
+          + linha('Lucro líquido (financiado)', brl(fSem), brl(fCom), cor(fSem), cor(fCom))
+          + '<p class="mt-3 text-sm font-bold text-violet-700">Impacto no lucro: ' + brl(lCom - lSem) + (dd > 0 ? ' (desconto de ' + brl(dd) + ')' : ' (sem desconto)') + '</p></div>';
+      };
+      alvo.innerHTML = '<div class="grid gap-4 md:grid-cols-2">' + (fipe > 0 ? bloco('Venda pela FIPE', fipe) : '') + (pret > 0 ? bloco('Venda pelo valor pretendido', pret) : '') + '</div>';
+    };
+    const sel = document.getElementById('desc-modo'); const inp = document.getElementById('desc-valor');
+    if (sel) { sel.value = window.__descontoEstado.modo; sel.onchange = e => { window.__descontoEstado.modo = e.target.value; atualizaDesconto(); }; }
+    if (inp) { inp.value = window.__descontoEstado.valor; inp.oninput = e => { window.__descontoEstado.valor = e.target.value; atualizaDesconto(); }; }
+    atualizaDesconto();
+  }
+
+window.addEventListener('message', e => {
     if (e.source !== window.parent) return;
     const d = e.data || {};
-    if (d.type === 'dados') { D = d; prontoPrimeiro = true; try { render(); } catch (err) { console.error(err); mostrarPagina(); } }
+    if (d.type === 'dados') { D = d; prontoPrimeiro = true; try { render(); renderAnalises(); } catch (err) { console.error(err); mostrarPagina(); } }
   });
   setTimeout(() => { if (!prontoPrimeiro) mostrarPagina(); }, 2500);
   window.parent && window.parent.postMessage({ type: 'pronto' }, window.location.origin);

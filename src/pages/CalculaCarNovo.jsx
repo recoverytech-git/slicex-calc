@@ -568,7 +568,7 @@ export default function CalculaCarNovo() {
 <div className="pt-2 border-t border-slate-100 space-y-3">
 <div className="flex flex-wrap items-center justify-between gap-2">
 <CnErroBoundary resetKey={`${pv}|${taxaNum}|${n}|${sistema}`}><CnPainelFinanciamento pv={pv} taxa={taxaNum} n={n} sistema={sistema} /></CnErroBoundary>
-{tipoCapital === "Financiamento" && financiamento && (<div className="mt-4"><ProjecaoJet jm={financiamento.totalJuros} parcelas={financiamento.n} financeiro embutido titulo="Projeção de J.E.T do financiamento" sub="Juros do financiamento acumulados até hoje e nos próximos prazos" /></div>)}</div></div></section>)}
+</div></div></section>)}
 {veiculoValido && (<section className="depth-card rounded-2xl border border-slate-200/90 bg-white/95 backdrop-blur-sm p-6 shadow-layered hover:shadow-layered-hover hover:border-slate-300 space-y-4" data-purpose="additional-costs-calculator">
 
 <div className="flex items-center justify-between border-b border-slate-100 pb-4">
@@ -1138,6 +1138,7 @@ function CnPainelFinanciamento({ pv, taxa, n, sistema }) {
     { id: "evolucao", label: "Evolução da Dívida", Icon: TrendingUp },
     { id: "juros", label: "Juros x Capital", Icon: PieChart },
     { id: "custo", label: "Custo Detalhado", Icon: Table2 },
+    { id: "jet", label: "Projeção J.E.T", Icon: CalendarDays },
   ];
 
   return (
@@ -1306,6 +1307,7 @@ function CnPainelFinanciamento({ pv, taxa, n, sistema }) {
         </div>
       )}
 
+      {aba === "jet" && <ProjecaoJet variante="aba" jm={financiamento?.totalJuros} parcelas={financiamento?.n} financeiro titulo="Projeção de J.E.T do financiamento" sub="Juros diários do financiamento acumulados hoje e nos próximos prazos" />}
       {aba === "custo" && <CnDemonstrativo rows={rows} sistema={sistema} n={n} />}
     </div>
   );

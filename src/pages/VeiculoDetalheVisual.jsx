@@ -60,6 +60,9 @@ export default function VeiculoDetalheVisual() {
   const gestao = papel !== "vendedor";
   const perm = usePermissaoPropria();
   const financeiro = perm.podeVer("ver_valores_financeiros");
+  const permEq = perm.podeVer("ver_ponto_equilibrio");
+  const permJet = perm.podeVer("ver_projecao_jet");
+  const permDesc = perm.podeVer("ver_simulacao_desconto");
   const frame = useRef(null);
   const cache = useRef(null);
   const [erro, setErro] = useState(null);
@@ -69,8 +72,8 @@ export default function VeiculoDetalheVisual() {
   const enviar = useCallback(() => {
     if (!cache.current) return;
     const vendido = (cache.current?.vendas?.length ?? 0) > 0 || cache.current?.veiculo?.status === "vendido";
-    frame.current?.contentWindow?.postMessage({ type: "dados", ...cache.current, gestao, financeiro, vendido, editaVendido: ["admin_master", "proprietario"].includes(papel), regraJuros: calcularRegraJuros({ financiamento: cache.current?.financiamento, aquisicao: cache.current?.veiculo?.data_aquisicao || cache.current?.veiculo?.criado_em, venda: cache.current?.vendas?.[0]?.data_venda }), itensChecklist: ITENS_CK, docLabels: DOC_LABELS }, window.location.origin);
-  }, [gestao, financeiro, papel]);
+    frame.current?.contentWindow?.postMessage({ type: "dados", ...cache.current, gestao, financeiro, permissoes: { equilibrio: permEq, jet: permJet, desconto: permDesc }, vendido, editaVendido: ["admin_master", "proprietario"].includes(papel), regraJuros: calcularRegraJuros({ financiamento: cache.current?.financiamento, aquisicao: cache.current?.veiculo?.data_aquisicao || cache.current?.veiculo?.criado_em, venda: cache.current?.vendas?.[0]?.data_venda }), itensChecklist: ITENS_CK, docLabels: DOC_LABELS }, window.location.origin);
+  }, [gestao, financeiro, papel, permEq, permJet, permDesc]);
 
   const carregar = useCallback(async () => {
     if (!supabaseConfigurado || !perfil) return;
@@ -292,20 +295,6 @@ export default function VeiculoDetalheVisual() {
 
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
-        <div className="cc-novo space-y-3 overflow-y-auto px-4 pt-3" style={{ maxHeight: "44vh", flexShrink: 0 }}>
-          <PontoEquilibrio veiculo={dadosEq?.veiculo} financiamento={dadosEq?.financiamento} custos={dadosEq?.custos} financeiro={financeiro} />
-          <ProjecaoJet jm={dadosEq?.financiamento?.total_juros} parcelas={dadosEq?.financiamento?.quantidade_parcelas} inicio={dadosEq?.veiculo?.data_aquisicao || dadosEq?.veiculo?.criado_em} financeiro={financeiro} colapsavel titulo="Projeção de J.E.T" sub="Juros acumulados até hoje e nos próximos prazos, a partir da data atual" />
-          {financeiro && dadosEq?.veiculo && (
-            <SimulacaoDesconto
-              colapsavel
-              fipe={dadosEq.veiculo.valor_fipe}
-              compra={dadosEq.veiculo.preco_compra}
-              pretendido={dadosEq.veiculo.preco_venda_pretendido}
-              custos={(dadosEq.custos || []).reduce((t, c) => t + Number(c.valor || 0), 0)}
-              juros={dadosEq.financiamento ? jurosAcumuladoVeiculo({ jm: dadosEq.financiamento.total_juros, parcelas: dadosEq.financiamento.quantidade_parcelas, inicio: dadosEq.veiculo?.data_aquisicao || dadosEq.veiculo?.criado_em }) : 0}
-            />
-          )}
-        </div>
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"
