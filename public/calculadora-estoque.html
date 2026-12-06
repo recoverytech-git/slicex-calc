@@ -426,6 +426,7 @@
         const icone = dias >= 30 ? 'warning' : 'schedule';
         const alerta = dias == null ? '' : `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap;backdrop-filter:blur(6px);${estiloAlerta}"><span class="material-symbols-outlined" style="font-size:16px">${icone}</span>${dias >= 30 ? 'Parado há ' + dias + ' dias' : dias + ' dias em estoque'}</span>`;
         const jurosLinha = '';
+        const minimoLinha = v.preco_minimo != null ? `<div style="font:600 12px Inter,sans-serif;color:#475569;margin-top:6px">Preço mínimo (30 dias): ${fmtBRL(v.preco_minimo)}</div>` : '';
         const jurosChip = mostraPlaca && v.juros_diario > 0 ? `<span class="vc-chip vc-chip-juros"><span class="material-symbols-outlined">percent</span>J.E.T diário ${fmtBRL(v.juros_diario)}</span>` : '';
         const placa = v.placa ? `<span class="vc-plate" style="position:static;margin:0"><span class="vc-dot" style="background:#60a5fa"></span>${esc(v.placa)}</span>` : '';
         return `
@@ -444,7 +445,7 @@
               <span class="vc-chip"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
               ${jurosChip}
             </div>
-            ${jurosLinha}
+            ${jurosLinha}${minimoLinha}
           </div>
           <div class="vc-foot">
             <div>

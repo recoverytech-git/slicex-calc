@@ -32,6 +32,7 @@ export default function Estoque() {
   // Valores financeiros seguem a permissão do usuário (administrador e lojista sempre veem)
   const perm = usePermissaoPropria();
   const vendedor = !perm.podeVer("ver_valores_financeiros");
+  const podeEq = !vendedor && perm.podeVer("ver_ponto_equilibrio");
   const navigate = useNavigate();
   const marca = useMarca();
   const frame = useRef(null);
@@ -120,7 +121,11 @@ export default function Estoque() {
       let checklists = null;
       if (ids.length && !ckRes.error) checklists = new Set((ckRes.data ?? []).map((r) => r.veiculo_id));
 
+      // preço mínimo para não ter prejuízo em 30 dias: compra + custos + juros do mês (só com permissão)
+      const jmPorVeiculo = {};
+      for (const f of fiRes.data ?? []) jmPorVeiculo[f.veiculo_id] = Number(f.total_juros || 0);
       const mapeados = lista.map((v) => ({
+        preco_minimo: podeEq ? Math.round((Number(extras[v.id]?.preco_compra ?? v.preco_compra ?? 0) + Number(custosAd[v.id] || 0) + (jmPorVeiculo[v.id] || 0)) * 100) / 100 : null,
         id: v.id,
         modelo: v.modelo,
         placa: v.placa,
@@ -140,7 +145,7 @@ export default function Estoque() {
       setStats(calcularResumo(lista.map((v) => ({ ...v, preco: v.preco_venda_pretendido ?? 0 })), extras, custos, checklists, vendedor));
     })();
     return () => { vivo = false; };
-  }, [perfil, vendedor]);
+  }, [perfil, vendedor, podeEq]);
 
   useEffect(() => { enviarDados(); }, [itens, stats, perfil, enviarDados]);
   useEffect(() => { enviarMarca(); }, [marca, enviarMarca]);
