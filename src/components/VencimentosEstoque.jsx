@@ -7,15 +7,16 @@ import { coberturaDual, mesesJanela } from "../lib/vencimentos";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const X = (n) => (n == null ? "—" : `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x`);
+const dataBR = (iso) => { const [a, m, d] = String(iso).slice(0, 10).split("-"); return `${d}/${m}/${a}`; };
 const TH = { padding: "10px 12px", fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "#64748b", textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid #e2e8f0" };
 const TD = { padding: "11px 12px", fontSize: 14, textAlign: "right", borderBottom: "1px solid #f1f5f9", fontVariantNumeric: "tabular-nums" };
 const mesPorExtenso = (ym) => { const [a, m] = ym.split("-").map(Number); return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); };
 
-/** Vencimentos por mês (mínimo 6 meses à frente), com cobertura pela FIPE e pelo valor pretendido. */
+/** Vencimentos do estoque: juros a vencer por mês (6+ meses), abatimento por venda, cobertura pela FIPE e pelo pretendido. */
 export default function VencimentosEstoque() {
   const perm = usePermissaoPropria();
   const pode = perm.podeVer("ver_valores_financeiros");
-  const [linhas, setLinhas] = useState([]);
+  const [dados, setDados] = useState(null);
   const [erro, setErro] = useState(null);
   const [atualizadoEm, setAtualizadoEm] = useState(null);
 
@@ -25,10 +26,7 @@ export default function VencimentosEstoque() {
       const { data, error } = await supabase.rpc("vencimentos_estoque");
       if (error) { setErro(error.message); return; }
       setErro(null);
-      const hoje = data?.hoje || new Date().toISOString().slice(0, 10);
-      const vencs = data?.vencimentos || [];
-      const meses = mesesJanela(hoje, vencs, 6);
-      setLinhas(coberturaDual(data?.veiculos || [], vencs, meses, hoje));
+      setDados(data || { veiculos: [], vencimentos: [], hoje: new Date().toISOString().slice(0, 10) });
       setAtualizadoEm(new Date());
     };
     carregar();
@@ -39,68 +37,122 @@ export default function VencimentosEstoque() {
   }, [pode]);
 
   if (!pode) return null;
-  const totJ = linhas.reduce((s, l) => s + l.juros, 0);
-  const totLF = linhas.reduce((s, l) => s + l.lacunaFipe, 0);
-  const totLP = linhas.reduce((s, l) => s + l.lacunaPret, 0);
+  const hoje = dados?.hoje || new Date().toISOString().slice(0, 10);
+  const vencs = dados?.vencimentos || [];
+  const veics = dados?.veiculos || [];
+  const meses = mesesJanela(hoje, vencs, 6);
+  const linhas = coberturaDual(veics, vencs, meses, hoje);
+  const soma = (k) => linhas.reduce((s, l) => s + (l[k] || 0), 0);
+  const jetHoje = veics.filter((v) => v.status !== "vendido").reduce((s, v) => s + (Number(v.juros_hoje) || 0), 0);
+  const porVeiculo = veics.map((v) => ({ v, itens: vencs.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
 
   return (
     <section className="db-card">
-      <DbCabeca Icone={CalendarClock} titulo="Vencimentos do estoque" sub={`Próximos meses e cobertura do juros · atualizado às ${atualizadoEm ? atualizadoEm.toLocaleTimeString("pt-BR") : "…"}`} />
+      <DbCabeca Icone={CalendarClock} titulo="Vencimentos do estoque" sub={`Juros a vencer mês a mês · atualizado às ${atualizadoEm ? atualizadoEm.toLocaleTimeString("pt-BR") : "…"}`} />
       <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 14, padding: "14px 16px", marginBottom: 16, fontSize: 13, lineHeight: 1.6, color: "#1e293b" }}>
         <div style={{ display: "flex", alignItems: "center", gap: 8, fontWeight: 800, color: "#1e3a8a", marginBottom: 6 }}><Info size={15} /> Como ler esta tabela</div>
-        <div><b>Vencimento:</b> cada veículo vence 30 dias após a aquisição. Financiamentos com várias parcelas vencem uma parcela a cada 30 dias.</div>
-        <div><b>Juros a vencer:</b> soma do juros dos veículos que vencem naquele mês.</div>
-        <div><b>Margem pela FIPE</b> = FIPE − compra − J.E.T hoje. <b>Margem pelo pretendido</b> = pretendido − compra − J.E.T hoje.</div>
-        <div><b>Cobertura</b> = margem ÷ juros do mês. Acima de 1x, o mês está coberto.</div>
-        <div><b>Lacuna</b> = juros − margem. É o que as compras futuras precisam cobrir naquele mês.</div>
+        <div><b>Vencimento:</b> cada veículo vence 30 dias após a data de aquisição. Financiamentos com várias parcelas vencem uma parcela a cada 30 dias, a partir da aquisição.</div>
+        <div><b>Juros a vencer:</b> o juros contratado que vence naquele mês. É o valor do contrato, não o acumulado até hoje.</div>
+        <div><b>Abatido na venda:</b> veículo vendido antes do vencimento. O juros a vencer é pago pela própria venda e sai da lacuna.</div>
+        <div><b>Margem</b> = FIPE (ou pretendido) − compra − J.E.T até hoje. <b>Cobertura</b> = margem ÷ juros do mês. <b>Lacuna</b> = juros − margem.</div>
+        <div style={{ marginTop: 6 }}><b>Por que o total de vencimentos é diferente do J.E.T?</b> O J.E.T é o juros já acumulado até hoje. Os vencimentos somam o juros contratado que ainda vai vencer. Os dois valores medem coisas diferentes.</div>
       </div>
       {erro && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{erro}</p>}
-      {!erro && linhas.length === 0 && <p className="db-empty">Nenhum vencimento no estoque.</p>}
-      {linhas.length > 0 && (
-        <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
-          <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
-            <thead>
-              <tr>
-                <th style={{ ...TH, textAlign: "left" }} rowSpan={2}>Mês</th>
-                <th style={TH} rowSpan={2}>Veículos</th>
-                <th style={{ ...TH, color: "#b45309" }} rowSpan={2}>Juros a vencer</th>
-                <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#1d4ed8", borderLeft: "1px solid #e2e8f0" }}>Pela FIPE</th>
-                <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#7c3aed", borderLeft: "1px solid #e2e8f0" }}>Pelo pretendido</th>
-              </tr>
-              <tr>
-                <th style={{ ...TH, borderLeft: "1px solid #e2e8f0" }}>Margem</th><th style={TH}>Cobertura</th><th style={{ ...TH, color: "#b91c1c" }}>Lacuna</th>
-                <th style={{ ...TH, borderLeft: "1px solid #e2e8f0" }}>Margem</th><th style={TH}>Cobertura</th><th style={{ ...TH, color: "#b91c1c" }}>Lacuna</th>
-              </tr>
-            </thead>
-            <tbody>
-              {linhas.map((l) => (
-                <tr key={l.mes} style={{ background: l.vencido ? "#fef2f2" : undefined }}>
-                  <td style={{ ...TD, textAlign: "left", fontWeight: 700, textTransform: "capitalize" }}>
-                    {mesPorExtenso(l.mes)} {l.vencido && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 800 }}>· vencido</span>}
-                    <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{l.placas.join(", ") || "sem vencimento"}</div>
-                  </td>
-                  <td style={TD}>{l.qtd}</td>
-                  <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{BRL(l.juros)}</td>
-                  <td style={{ ...TD, borderLeft: "1px solid #e2e8f0", color: l.margemFipe < 0 ? "#b91c1c" : "#334155" }}>{BRL(l.margemFipe)}</td>
-                  <td style={{ ...TD, fontWeight: 800, color: l.cobFipe != null && l.cobFipe < 1 ? "#b91c1c" : "#059669" }}>{X(l.cobFipe)}</td>
-                  <td style={{ ...TD, fontWeight: 800, color: l.lacunaFipe > 0 ? "#b91c1c" : "#059669" }}>{l.lacunaFipe > 0 ? BRL(l.lacunaFipe) : "Coberto"}</td>
-                  <td style={{ ...TD, borderLeft: "1px solid #e2e8f0", color: l.margemPret < 0 ? "#b91c1c" : "#334155" }}>{BRL(l.margemPret)}</td>
-                  <td style={{ ...TD, fontWeight: 800, color: l.cobPret != null && l.cobPret < 1 ? "#b91c1c" : "#059669" }}>{X(l.cobPret)}</td>
-                  <td style={{ ...TD, fontWeight: 800, color: l.lacunaPret > 0 ? "#b91c1c" : "#059669" }}>{l.lacunaPret > 0 ? BRL(l.lacunaPret) : "Coberto"}</td>
+      {!erro && !dados && <div className="skeleton" style={{ height: 120, borderRadius: 14 }} />}
+      {dados && (
+        <>
+          <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14, marginBottom: 14 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 1040 }}>
+              <thead>
+                <tr>
+                  <th style={{ ...TH, textAlign: "left" }} rowSpan={2}>Mês</th>
+                  <th style={TH} rowSpan={2}>Veículos</th>
+                  <th style={{ ...TH, color: "#b45309" }} rowSpan={2}>Juros a vencer</th>
+                  <th style={{ ...TH, color: "#0f766e" }} rowSpan={2}>Abatido na venda</th>
+                  <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#1d4ed8", borderLeft: "1px solid #e2e8f0" }}>Pela FIPE</th>
+                  <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#7c3aed", borderLeft: "1px solid #e2e8f0" }}>Pelo pretendido</th>
                 </tr>
-              ))}
-              <tr style={{ background: "#f8fafc" }}>
-                <td style={{ ...TD, textAlign: "left", fontWeight: 800 }}>Total do período</td>
-                <td style={TD}>—</td>
-                <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{BRL(totJ)}</td>
-                <td style={TD} colSpan={2}>—</td>
-                <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(totLF)}</td>
-                <td style={TD} colSpan={2}>—</td>
-                <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(totLP)}</td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
+                <tr>
+                  <th style={{ ...TH, borderLeft: "1px solid #e2e8f0" }}>Margem</th><th style={TH}>Cobertura</th><th style={{ ...TH, color: "#b91c1c" }}>Lacuna</th>
+                  <th style={{ ...TH, borderLeft: "1px solid #e2e8f0" }}>Margem</th><th style={TH}>Cobertura</th><th style={{ ...TH, color: "#b91c1c" }}>Lacuna</th>
+                </tr>
+              </thead>
+              <tbody>
+                {linhas.map((l) => (
+                  <tr key={l.mes} style={{ background: l.vencido ? "#fef2f2" : undefined }}>
+                    <td style={{ ...TD, textAlign: "left", fontWeight: 700, textTransform: "capitalize" }}>
+                      {mesPorExtenso(l.mes)} {l.vencido && <span style={{ fontSize: 11, color: "#b91c1c", fontWeight: 800 }}>· passou</span>}
+                      <div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{l.placas.join(", ") || "sem vencimento"}{l.placasAbat.length ? ` · abatido: ${l.placasAbat.join(", ")}` : ""}</div>
+                    </td>
+                    <td style={TD}>{l.qtd}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{l.juros > 0 ? BRL(l.juros) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: 700, color: "#0f766e" }}>{l.abatido > 0 ? BRL(l.abatido) : "—"}</td>
+                    <td style={{ ...TD, borderLeft: "1px solid #e2e8f0", color: l.margemFipe < 0 ? "#b91c1c" : "#334155" }}>{l.juros > 0 ? BRL(l.margemFipe) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: l.cobFipe != null && l.cobFipe < 1 ? "#b91c1c" : "#059669" }}>{X(l.cobFipe)}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: l.lacunaFipe > 0 ? "#b91c1c" : "#059669" }}>{l.juros === 0 ? "sem juros" : l.lacunaFipe > 0 ? BRL(l.lacunaFipe) : "coberto"}</td>
+                    <td style={{ ...TD, borderLeft: "1px solid #e2e8f0", color: l.margemPret < 0 ? "#b91c1c" : "#334155" }}>{l.juros > 0 ? BRL(l.margemPret) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: l.cobPret != null && l.cobPret < 1 ? "#b91c1c" : "#059669" }}>{X(l.cobPret)}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: l.lacunaPret > 0 ? "#b91c1c" : "#059669" }}>{l.juros === 0 ? "sem juros" : l.lacunaPret > 0 ? BRL(l.lacunaPret) : "coberto"}</td>
+                  </tr>
+                ))}
+                <tr style={{ background: "#f8fafc" }}>
+                  <td style={{ ...TD, textAlign: "left", fontWeight: 800 }}>Total do período</td>
+                  <td style={TD}>—</td>
+                  <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{BRL(soma("juros"))}</td>
+                  <td style={{ ...TD, fontWeight: 800, color: "#0f766e" }}>{BRL(soma("abatido"))}</td>
+                  <td style={TD} colSpan={2}>—</td>
+                  <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(soma("lacunaFipe"))}</td>
+                  <td style={TD} colSpan={2}>—</td>
+                  <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(soma("lacunaPret"))}</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(260px, 1fr))", gap: 12, marginBottom: 18 }}>
+            <div style={{ border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#92400e" }}>J.E.T acumulado hoje (carteira)</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#b45309" }}>{BRL(jetHoje)}</div>
+              <div style={{ fontSize: 12, color: "#64748b" }}>Juros já transcorrido nos veículos ativos.</div>
+            </div>
+            <div style={{ border: "1px solid #bfdbfe", background: "#eff6ff", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#1d4ed8" }}>Juros a vencer nos meses (tabela)</div>
+              <div style={{ fontSize: 22, fontWeight: 800, color: "#1d4ed8" }}>{BRL(soma("juros"))}</div>
+              <div style={{ fontSize: 12, color: "#64748b" }}>Juros contratado que ainda vai vencer na janela.</div>
+            </div>
+          </div>
+
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Veículo por veículo</div>
+          <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+              <thead><tr>
+                <th style={{ ...TH, textAlign: "left" }}>Veículo</th>
+                <th style={{ ...TH, textAlign: "left" }}>Aquisição</th>
+                <th style={{ ...TH, textAlign: "left" }}>Status</th>
+                <th style={{ ...TH, textAlign: "left" }}>Vencimentos e juros</th>
+              </tr></thead>
+              <tbody>
+                {porVeiculo.map(({ v, itens }) => (
+                  <tr key={v.id}>
+                    <td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>{v.modelo}<div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{v.placa}</div></td>
+                    <td style={{ ...TD, textAlign: "left" }}>{dataBR(v.aquis)}</td>
+                    <td style={{ ...TD, textAlign: "left" }}>{v.status}</td>
+                    <td style={{ ...TD, textAlign: "left" }}>
+                      {itens.length === 0 && <span style={{ color: "#64748b" }}>sem financiamento</span>}
+                      {itens.map((x) => (
+                        <div key={`${x.parcela}-${x.vencimento}`} style={{ fontSize: 13 }}>
+                          {x.parcela > 1 ? `Parcela ${x.parcela} · ` : ""}{dataBR(x.vencimento)} · <b style={{ color: "#b45309" }}>{BRL(x.juros)}</b>
+                          {v.status === "vendido" && x.venda && x.vencimento > x.venda && <span style={{ color: "#0f766e", fontWeight: 700 }}> · abatido na venda ({dataBR(x.venda)})</span>}
+                          {v.status === "vendido" && x.venda && x.vencimento <= x.venda && <span style={{ color: "#64748b" }}> · vencido antes da venda</span>}
+                        </div>
+                      ))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
     </section>
   );

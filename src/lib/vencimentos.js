@@ -70,16 +70,22 @@ export function mesesJanela(hojeISO, vencimentos, minimo = 6) {
  */
 export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
   const porId = Object.fromEntries(veiculos.map((v) => [v.id, v]));
+  const ativo = (x) => { const v = porId[x.id]; return v && v.status !== "vendido"; };
   const qtd = {};
-  vencimentos.forEach((x) => { qtd[x.id] = (qtd[x.id] || 0) + 1; });
+  vencimentos.forEach((x) => { if (ativo(x)) qtd[x.id] = (qtd[x.id] || 0) + 1; });
   const acc = {};
+  const get = (m) => { if (!acc[m]) acc[m] = { juros: 0, abatido: 0, mF: 0, mP: 0, placas: new Set(), placasAbat: new Set() }; return acc[m]; };
   vencimentos.forEach((x) => {
     const m = mesDe(x.vencimento);
-    if (!acc[m]) acc[m] = { juros: 0, mF: 0, mP: 0, placas: new Set() };
-    const g = acc[m];
+    const g = get(m);
+    const v = porId[x.id];
+    if (v && v.status === "vendido") {
+      // vendido antes do vencimento: o juros a vencer é abatido pela venda
+      if (x.venda && x.vencimento > x.venda) { g.abatido += Number(x.juros) || 0; g.placasAbat.add(x.placa); }
+      return;
+    }
     g.juros += Number(x.juros) || 0;
     g.placas.add(x.placa);
-    const v = porId[x.id];
     if (v) {
       const k = qtd[x.id] || 1;
       g.mF += margemFipeReal(v) / k;
@@ -88,11 +94,13 @@ export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
   });
   const hojeMes = mesDe(hojeISO);
   return meses.map((m) => {
-    const g = acc[m] || { juros: 0, mF: 0, mP: 0, placas: new Set() };
+    const g = get(m);
     return {
       mes: m,
       vencido: m < hojeMes,
       juros: g.juros,
+      abatido: g.abatido,
+      placasAbat: [...g.placasAbat],
       margemFipe: g.mF,
       margemPret: g.mP,
       cobFipe: g.juros > 0 ? g.mF / g.juros : null,

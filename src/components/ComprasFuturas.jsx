@@ -5,7 +5,7 @@ import { supabase, supabaseConfigurado } from "../lib/supabase";
 import { useRascunho } from "../lib/rascunho";
 import { useAuth } from "../lib/auth";
 import { coberturaDual, mesesJanela } from "../lib/vencimentos";
-import { DEPRECIACOES, HORIZONTES, compraFuturaCalc, carrosNecessarios, faixaFipe, datasCompraDoMes, vencimentoDe, planoMinimoCarros } from "../lib/compras";
+import { DEPRECIACOES, HORIZONTES, compraFuturaCalc, carrosNecessarios, faixaFipe, datasCompraDoMes, vencimentoDe, planoMinimoCarros, distribuirCompras } from "../lib/compras";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const TH = { padding: "10px 12px", fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "#64748b", textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid #e2e8f0" };
@@ -58,6 +58,16 @@ export default function ComprasFuturas() {
 
   if (!pode) return null;
 
+  // compras sugeridas desde a aquisição: todos os meses com lacuna, com as 3 datas de compra do mês anterior
+  const planosMes = linhas.filter((l) => l.lacunaFipe > 0 || l.lacunaPret > 0).map((l) => {
+    const pF = mistura(l.lacunaFipe, "fipe");
+    const pP = mistura(l.lacunaPret, "pret");
+    const [a, m] = l.mes.split("-").map(Number);
+    const ant = m === 1 ? [a - 1, 12] : [a, m - 1];
+    const datas = datasCompraDoMes(ant[0], ant[1]);
+    return { l, pF, pP, datas, distF: pF ? distribuirCompras(pF.total, datas) : [] };
+  });
+
   let datasCompra = [];
   if (mesAlvo) {
     const [a, m] = mesAlvo.mes.split("-").map(Number);
@@ -66,8 +76,9 @@ export default function ComprasFuturas() {
   }
 
   const celulaCarros = (lacuna, margem) => {
+    if (!(lacuna > 0)) return <span style={{ color: "#059669", fontWeight: 700 }}>coberto (0)</span>;
     const n = carrosNecessarios(lacuna, margem);
-    return n == null ? "—" : n;
+    return n == null ? <span style={{ color: "#94a3b8" }}>sem margem</span> : n;
   };
 
   return (
@@ -167,7 +178,48 @@ export default function ComprasFuturas() {
             ))}
           </div>
 
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Micro e macro: resultado por horizonte de venda (FIPE do teto)</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Compras sugeridas desde a aquisição: todos os meses com lacuna</div>
+          <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14, marginBottom: 16 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
+              <thead><tr>
+                <th style={{ ...TH, textAlign: "left" }}>Mês do vencimento</th>
+                <th style={TH}>Lacuna pela FIPE</th>
+                <th style={{ ...TH, color: "#1d4ed8" }}>Mínimo de carros (FIPE)</th>
+                <th style={{ ...TH, textAlign: "left" }}>Compras sugeridas (FIPE)</th>
+                <th style={TH}>Lacuna pelo pretendido</th>
+                <th style={{ ...TH, color: "#7c3aed" }}>Mínimo de carros (pretendido)</th>
+              </tr></thead>
+              <tbody>
+                {planosMes.length === 0 && <tr><td colSpan={6} style={{ ...TD, textAlign: "left", color: "#059669", fontWeight: 700 }}>Nenhum mês com lacuna no período.</td></tr>}
+                {planosMes.map(({ l, pF, pP, datas, distF }) => (
+                  <tr key={l.mes}>
+                    <td style={{ ...TD, textAlign: "left", fontWeight: 700, textTransform: "capitalize" }}>{mes(l.mes)}</td>
+                    <td style={{ ...TD, color: "#b91c1c", fontWeight: 700 }}>{l.lacunaFipe > 0 ? BRL(l.lacunaFipe) : "coberto"}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: "#1d4ed8" }}>{pF ? `${pF.total} (${pF.a}×30% + ${pF.b}×20% + ${pF.c}×15%)` : "—"}</td>
+                    <td style={{ ...TD, textAlign: "left", fontSize: 13 }}>
+                      {distF.length ? distF.map((d) => <div key={d.data}>{dataBR(d.data)}: {d.carros} carro(s) · vence {dataBR(vencimentoDe(d.data))}</div>) : <span style={{ color: "#059669" }}>coberto</span>}
+                      <div style={{ fontSize: 11, color: "#94a3b8" }}>datas possíveis: {datas.map(dataBR).join(" · ")}</div>
+                    </td>
+                    <td style={{ ...TD, color: "#b91c1c", fontWeight: 700 }}>{l.lacunaPret > 0 ? BRL(l.lacunaPret) : "coberto"}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: "#7c3aed" }}>{pP ? `${pP.total} (${pP.a}×30% + ${pP.b}×20% + ${pP.c}×15%)` : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Micro e macro: quanto o carro rende conforme o tempo até a venda</div>
+          <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 14, padding: "12px 14px", marginBottom: 10, fontSize: 13, lineHeight: 1.6 }}>
+            <div><b>O que a tabela mostra:</b> um carro comprado hoje, na FIPE do teto e com 30% de depreciação. A coluna "Horizonte" é quantos dias ele fica até ser vendido.</div>
+            <div><b>Micro (15 e 30 dias):</b> pouco juros, então a margem é maior. Vender rápido protege o resultado.</div>
+            <div><b>Macro (120 a 360 dias):</b> o juros cresce todo dia (juros do mês ÷ 30 × dias), e a margem encolhe. Passar 1 ano parado come a margem.</div>
+            <div><b>Margem FIPE</b> = FIPE − compra − juros até a venda. <b>Margem pretendido</b> = (FIPE + acréscimo) − compra − juros até a venda.</div>
+            {teto > 0 && (() => {
+              const ex = compraFuturaCalc({ fipe: teto, depreciacao: 30, acimaFipe: acima, horizonte: 30 });
+              return <div style={{ marginTop: 6 }}><b>Exemplo com a FIPE de {BRL(teto)}:</b> compra {BRL(ex.compra)} → juros do mês {BRL(ex.jurosMes)} → em 30 dias o juros é {BRL(ex.jetHorizonte)} → margem na FIPE {BRL(ex.margemFipe)}.</div>;
+            })()}
+          </div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Resultado por horizonte (FIPE do teto)</div>
           <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
               <thead><tr>

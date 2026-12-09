@@ -23,6 +23,7 @@ export function itensNav(papel) {
     extra.push({ to: "/catalogo-publico", label: "Catálogo público", curto: "Catálogo", icon: Store });
   if (["admin_master", "proprietario", "gerente"].includes(papel))
     extra.push({ to: "/simulacoes", label: "Simulações salvas", curto: "Salvas", icon: ScrollText, grupo: "simulador" });
+  if (papel === "admin_master") extra.push({ to: "/alavancar", label: "Alavancar", curto: "Alavancar", icon: Calculator, grupo: "calculadoras" });
   if (["admin_master", "proprietario", "gerente"].includes(papel))
     extra.push({ to: "/custos", label: "Custos", curto: "Custos", icon: Wallet });
   if (["admin_master", "proprietario"].includes(papel))

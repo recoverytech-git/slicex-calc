@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { Rocket } from "lucide-react";
 import DbCabeca from "./DbCabeca";
 import { useAuth } from "../lib/auth";
@@ -17,7 +16,6 @@ export default function Alavancar() {
   const { perfil } = useAuth();
   const pode = perfil?.papel === "admin_master";
   const [form, setForm] = useRascunho("custos.alavancar", { capital: "300.000", fipe: "60.000", dep: "30", acima: "4.000", taxa: "3,9", sistema: "price" });
-  const [cenarios] = useState(null);
   if (!pode) return null;
 
   const capital = num(form.capital);
@@ -86,7 +84,24 @@ export default function Alavancar() {
           </table>
         </div>
       )}
-      <p style={{ fontSize: 12, color: "#64748b", marginTop: 10 }}>Margem mensal média em verde quando cobre a parcela mensal total (margem por mês maior que a parcela total de referência de um mês).</p>
+      {linhas.length > 0 && (() => {
+        const ref = linhas[linhas.length - 1].r;
+        const parcelaCarro = ref.carros > 0 ? ref.parcelaMensalTotal / ref.carros : 0;
+        const margemCarroMes = ref.meses > 0 && ref.carros > 0 ? (ref.margemPret / ref.carros) / ref.meses : 0;
+        const falta = Math.max(0, ref.parcelaMensalTotal - ref.margemMensal);
+        const extra = margemCarroMes > 0 ? Math.ceil(falta / margemCarroMes) : null;
+        return (
+          <div style={{ marginTop: 16, background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: 14, padding: "14px 16px", fontSize: 13, lineHeight: 1.7 }}>
+            <div style={{ fontWeight: 800, color: "#0f172a", marginBottom: 6 }}>Como administrar este cenário ({ref.meses} meses)</div>
+            <div>• Parcela mensal de cada carro: <b>{BRL(parcelaCarro)}</b>. Com {ref.carros} carro(s), o caixa que sai por mês é <b>{BRL(ref.parcelaMensalTotal)}</b>.</div>
+            <div>• Margem média mensal da frota (pelo pretendido): <b>{BRL(ref.margemMensal)}</b>.</div>
+            {falta > 0
+              ? <div>• <b style={{ color: "#b91c1c" }}>Faltam {BRL(falta)} por mês.</b> {extra != null ? `Com a margem de um carro, seriam necessários mais ${extra} carro(s) para fechar a conta.` : "Sem margem por carro não há como fechar."}</div>
+              : <div>• <b style={{ color: "#059669" }}>A margem média cobre a parcela mensal total.</b></div>}
+            <div style={{ color: "#64748b", marginTop: 4 }}>Juros totais do cenário: {BRL(ref.jurosTotal)}. A margem já desconta esses juros.</div>
+          </div>
+        );
+      })()}
     </section>
   );
 }

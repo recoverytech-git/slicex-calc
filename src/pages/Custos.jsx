@@ -1,4 +1,3 @@
-import Alavancar from "../components/Alavancar";
 import ComprasFuturas from "../components/ComprasFuturas";
 import VencimentosEstoque from "../components/VencimentosEstoque";
 import { JetSobreCapital, PontoEquilibrioCarteira } from "../components/CarteiraJet";
@@ -218,8 +217,6 @@ export default function Custos() {
           <VencimentosEstoque />
 
           <ComprasFuturas />
-
-          <Alavancar />
 
           <JetSobreCapital />
 

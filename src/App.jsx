@@ -23,6 +23,7 @@ const SimuladorDecisao = lazy(() => import("./pages/SimuladorDecisao"));
 const CalculaCarNovo = lazy(() => import("./pages/CalculaCarNovo"));
 const GaleriaPublica = lazy(() => import("./pages/GaleriaPublica"));
 const Financiamento = lazy(() => import("./pages/Financiamento"));
+const CalcAlavancar = lazy(() => import("./pages/CalcAlavancar"));
 const Percentual = lazy(() => import("./pages/Percentual"));
 const Amortizacao = lazy(() => import("./pages/Amortizacao"));
 const CalculaCar = lazy(() => import("./pages/CalculaCar"));
@@ -58,6 +59,7 @@ function AnimatedRoutes() {
           <Route path="/app" element={<Navigate to="/dashboard" replace />} />
           <Route path="/painel" element={<Navigate to="/dashboard" replace />} />
           <Route path="/financiamento" element={<RotaPrivada><Financiamento /></RotaPrivada>} />
+          <Route path="/alavancar" element={<RotaPrivada papeis={["admin_master"]}><CalcAlavancar /></RotaPrivada>} />
           <Route path="/percentual" element={<RotaPrivada><Percentual /></RotaPrivada>} />
           <Route path="/amortizacao" element={<RotaPrivada><Amortizacao /></RotaPrivada>} />
           <Route path="/calcula-car" element={<Navigate to="/calcula-car-novo" replace />} />
