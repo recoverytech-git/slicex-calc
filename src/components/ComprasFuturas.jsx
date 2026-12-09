@@ -1,11 +1,11 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { useAuth } from "../lib/auth";
 import { Calculator } from "lucide-react";
 import DbCabeca from "./DbCabeca";
 import { supabase, supabaseConfigurado } from "../lib/supabase";
 import { useRascunho } from "../lib/rascunho";
-import { coberturaPorMes } from "../lib/vencimentos";
-import { DEPRECIACOES, HORIZONTES, TAXA_PADRAO, compraFuturaCalc, carrosNecessarios, faixaFipe, datasCompraDoMes, distribuirCompras, vencimentoDe } from "../lib/compras";
+import { useAuth } from "../lib/auth";
+import { coberturaDual, mesesJanela } from "../lib/vencimentos";
+import { DEPRECIACOES, HORIZONTES, compraFuturaCalc, carrosNecessarios, faixaFipe, datasCompraDoMes, vencimentoDe, planoMinimoCarros } from "../lib/compras";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const TH = { padding: "10px 12px", fontSize: 11, fontWeight: 800, letterSpacing: 0.6, textTransform: "uppercase", color: "#64748b", textAlign: "right", whiteSpace: "nowrap", borderBottom: "1px solid #e2e8f0" };
@@ -15,12 +15,12 @@ const num = (t) => Number(String(t || "").replace(/\./g, "").replace(",", ".")) 
 const mes = (ym) => { const [a, m] = ym.split("-").map(Number); return new Date(a, m - 1, 1).toLocaleDateString("pt-BR", { month: "long", year: "numeric" }); };
 const dataBR = (iso) => { const [a, m, d] = iso.split("-"); return `${d}/${m}/${a}`; };
 
-/** Simulação de compras futuras para cobrir a lacuna de cada mês. Somente administrador (por enquanto). */
+/** Compras futuras: cobre a lacuna de cada mês pela FIPE e pelo pretendido, com mistura mínima de depreciações. Só administrador. */
 export default function ComprasFuturas() {
   const { perfil } = useAuth();
   const pode = perfil?.papel === "admin_master";
   const [form, setForm] = useRascunho("custos.comprasFuturas", { min: "50.000", max: "80.000", passo: "5.000", acima: "4.000", mes: "", horizonte: "30" });
-  const [meses, setMeses] = useState([]);
+  const [linhas, setLinhas] = useState([]);
   const [erro, setErro] = useState(null);
 
   useEffect(() => {
@@ -29,48 +29,59 @@ export default function ComprasFuturas() {
       const { data, error } = await supabase.rpc("vencimentos_estoque");
       if (error) { setErro(error.message); return; }
       setErro(null);
-      setMeses(coberturaPorMes(data?.veiculos || [], data?.vencimentos || []));
+      const hoje = data?.hoje || new Date().toISOString().slice(0, 10);
+      setLinhas(coberturaDual(data?.veiculos || [], data?.vencimentos || [], mesesJanela(hoje, data?.vencimentos || [], 6), hoje));
     };
     carregar();
     const t = setInterval(carregar, 60000);
     return () => clearInterval(t);
   }, [pode]);
 
-  const comLacuna = meses.filter((m) => m.lacuna > 0);
-  const mesAlvo = comLacuna.find((m) => m.mes === form.mes) || comLacuna[0] || null;
   const horizonte = Number(form.horizonte) || 30;
-  const fipes = useMemo(() => faixaFipe(num(form.min), num(form.max), num(form.passo)), [form.min, form.max, form.passo]);
   const acima = num(form.acima);
+  const fipes = useMemo(() => faixaFipe(num(form.min), num(form.max), num(form.passo)), [form.min, form.max, form.passo]);
+  const teto = fipes.length ? fipes[fipes.length - 1] : 0;
+  const mesAlvo = linhas.find((l) => l.mes === form.mes) || linhas.find((l) => l.lacunaFipe > 0 || l.lacunaPret > 0) || linhas[0] || null;
+
+  // mistura mínima de depreciações na FIPE do teto, com cada referência (FIPE e pretendido)
+  const mistura = (lacuna, chave) => {
+    if (!mesAlvo || !(teto > 0)) return null;
+    const m = {};
+    DEPRECIACOES.forEach((d) => {
+      const r = compraFuturaCalc({ fipe: teto, depreciacao: d, acimaFipe: acima, horizonte });
+      m[`m${d}`] = chave === "fipe" ? r.margemFipe : r.margemPretendido;
+    });
+    return planoMinimoCarros(lacuna, m);
+  };
+  const planoF = mesAlvo ? mistura(mesAlvo.lacunaFipe, "fipe") : null;
+  const planoP = mesAlvo ? mistura(mesAlvo.lacunaPret, "pret") : null;
 
   if (!pode) return null;
 
-  // compras programadas para cobrir o vencimento do mês-alvo: no mês anterior (dias 1, 15 e último dia)
   let datasCompra = [];
   if (mesAlvo) {
     const [a, m] = mesAlvo.mes.split("-").map(Number);
-    const anterior = m === 1 ? [a - 1, 12] : [a, m - 1];
-    datasCompra = datasCompraDoMes(anterior[0], anterior[1]);
+    const ant = m === 1 ? [a - 1, 12] : [a, m - 1];
+    datasCompra = datasCompraDoMes(ant[0], ant[1]);
   }
 
-  const cabecaTabela = (
-    <tr>
-      <th style={{ ...TH, textAlign: "left" }} rowSpan={2}>FIPE de referência</th>
-      {DEPRECIACOES.map((d) => <th key={d} colSpan={3} style={{ ...TH, textAlign: "center", color: "#2563eb", borderLeft: "1px solid #e2e8f0" }}>Compra com {d}% de depreciação</th>)}
-    </tr>
-  );
+  const celulaCarros = (lacuna, margem) => {
+    const n = carrosNecessarios(lacuna, margem);
+    return n == null ? "—" : n;
+  };
 
   return (
     <section className="db-card">
-      <DbCabeca Icone={Calculator} titulo="Compras futuras" sub="Quantos carros comprar para cobrir a lacuna de cada mês, com a margem de cada opção" />
+      <DbCabeca Icone={Calculator} titulo="Compras futuras" sub="Quantos carros comprar para cobrir a lacuna de cada mês, pela FIPE e pelo valor pretendido" />
 
       <div style={{ background: "#eff6ff", border: "1px solid #bfdbfe", borderRadius: 14, padding: "14px 16px", marginBottom: 16, fontSize: 13, lineHeight: 1.6, color: "#1e293b" }}>
         <div style={{ fontWeight: 800, color: "#1e3a8a", marginBottom: 6 }}>Como o cálculo é feito</div>
-        <div><b>1. Lacuna:</b> juros que vencem no mês e a margem do estoque não cobre (aba Vencimentos do estoque).</div>
+        <div><b>1. Lacuna do mês:</b> juros que vencem no mês menos a margem do estoque (calculada pela FIPE e pelo pretendido, na aba Vencimentos).</div>
         <div><b>2. Compra:</b> FIPE de referência − depreciação (30%, 20% ou 15%). Financiamento de 100%, 1 parcela, 3,9% a.m.</div>
-        <div><b>3. Juros da compra:</b> juros do mês ÷ 30 × dias até a venda. Quanto mais tempo parado, mais juros.</div>
-        <div><b>4. Margem:</b> venda − compra − juros até a venda. Venda pela FIPE ou pelo valor pretendido (FIPE + acréscimo).</div>
-        <div><b>5. Carros necessários</b> = lacuna ÷ margem de um carro, arredondado para cima.</div>
-        <div><b>6. Datas:</b> as compras entram nos dias 1, 15 e último dia do mês anterior ao vencimento, e cada uma vence 30 dias depois.</div>
+        <div><b>3. Juros da compra até a venda:</b> mesma regra do J.E.T (juros do mês ÷ 30 × dias do horizonte).</div>
+        <div><b>4. Margem de cada carro:</b> venda − compra − juros. Venda pela FIPE ou pelo pretendido (FIPE + acréscimo).</div>
+        <div><b>5. Carros necessários:</b> lacuna ÷ margem de um carro, arredondado para cima. A mistura mostra a combinação com o menor número de carros.</div>
+        <div><b>6. Datas:</b> compras nos dias 1, 15 e último dia do mês anterior ao vencimento. Cada uma vence 30 dias depois.</div>
       </div>
 
       {erro && <p style={{ color: "#b91c1c", fontWeight: 700 }}>{erro}</p>}
@@ -81,8 +92,8 @@ export default function ComprasFuturas() {
         <div><label style={LBL} htmlFor="cf-passo">Passo entre valores (R$)</label><input id="cf-passo" className="db-input" value={form.passo} onChange={(e) => setForm({ ...form, passo: e.target.value })} /></div>
         <div><label style={LBL} htmlFor="cf-acima">Pretendido acima da FIPE (R$)</label><input id="cf-acima" className="db-input" value={form.acima} onChange={(e) => setForm({ ...form, acima: e.target.value })} /></div>
         <div><label style={LBL} htmlFor="cf-mes">Mês a cobrir</label>
-          <select id="cf-mes" className="db-input" value={mesAlvo?.mes || ""} onChange={(e) => setForm({ ...form, mes: e.target.value })} disabled={!comLacuna.length}>
-            {comLacuna.map((m) => <option key={m.mes} value={m.mes}>{mes(m.mes)} · lacuna {BRL(m.lacuna)}</option>)}
+          <select id="cf-mes" className="db-input" value={mesAlvo?.mes || ""} onChange={(e) => setForm({ ...form, mes: e.target.value })}>
+            {linhas.map((l) => <option key={l.mes} value={l.mes}>{mes(l.mes)}{l.lacunaFipe > 0 || l.lacunaPret > 0 ? " · com lacuna" : " · coberto"}</option>)}
           </select>
         </div>
         <div><label style={LBL} htmlFor="cf-hor">Horizonte de venda (dias)</label>
@@ -92,23 +103,35 @@ export default function ComprasFuturas() {
         </div>
       </div>
 
-      {!mesAlvo && !erro && <p style={{ fontWeight: 700, color: "#059669" }}>O estoque atual cobre o juros de todos os meses. Não há lacuna a cobrir com compras.</p>}
-
       {mesAlvo && (
         <>
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>
-            Para cobrir {BRL(mesAlvo.lacuna)} de lacuna em {mes(mesAlvo.mes)}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12, marginBottom: 16 }}>
+            <div style={{ border: "1px solid #bfdbfe", background: "#eff6ff", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#1d4ed8" }}>Cobertura pela FIPE · {mes(mesAlvo.mes)}</div>
+              <div style={{ fontSize: 13, marginTop: 6 }}>Juros: <b>{BRL(mesAlvo.juros)}</b> · Lacuna: <b style={{ color: mesAlvo.lacunaFipe > 0 ? "#b91c1c" : "#059669" }}>{mesAlvo.lacunaFipe > 0 ? BRL(mesAlvo.lacunaFipe) : "coberto"}</b></div>
+              {planoF && <div style={{ fontSize: 13, marginTop: 6 }}>Mínimo de carros: <b>{planoF.total}</b> ({planoF.a} × 30% + {planoF.b} × 20% + {planoF.c} × 15%)</div>}
+            </div>
+            <div style={{ border: "1px solid #ddd6fe", background: "#f5f3ff", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 12, fontWeight: 800, color: "#6d28d9" }}>Cobertura pelo pretendido · {mes(mesAlvo.mes)}</div>
+              <div style={{ fontSize: 13, marginTop: 6 }}>Juros: <b>{BRL(mesAlvo.juros)}</b> · Lacuna: <b style={{ color: mesAlvo.lacunaPret > 0 ? "#b91c1c" : "#059669" }}>{mesAlvo.lacunaPret > 0 ? BRL(mesAlvo.lacunaPret) : "coberto"}</b></div>
+              {planoP && <div style={{ fontSize: 13, marginTop: 6 }}>Mínimo de carros: <b>{planoP.total}</b> ({planoP.a} × 30% + {planoP.b} × 20% + {planoP.c} × 15%)</div>}
+            </div>
           </div>
+
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Carros necessários por FIPE de referência</div>
           <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14, marginBottom: 16 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 980 }}>
               <thead>
-                {cabecaTabela}
+                <tr>
+                  <th style={{ ...TH, textAlign: "left" }} rowSpan={2}>FIPE de referência</th>
+                  {DEPRECIACOES.map((d) => <th key={d} colSpan={3} style={{ ...TH, textAlign: "center", color: "#2563eb", borderLeft: "1px solid #e2e8f0" }}>{d}% de depreciação</th>)}
+                </tr>
                 <tr>
                   {DEPRECIACOES.map((d) => (
                     <Fragment key={d}>
                       <th style={{ ...TH, borderLeft: "1px solid #e2e8f0" }}>Compra</th>
-                      <th style={TH}>Carros · venda FIPE</th>
-                      <th style={TH}>Carros · pretendido</th>
+                      <th style={{ ...TH, color: "#1d4ed8" }}>Carros · FIPE</th>
+                      <th style={{ ...TH, color: "#7c3aed" }}>Carros · pretendido</th>
                     </Fragment>
                   ))}
                 </tr>
@@ -119,13 +142,11 @@ export default function ComprasFuturas() {
                     <td style={{ ...TD, textAlign: "left", fontWeight: 800 }}>{BRL(F)}</td>
                     {DEPRECIACOES.map((d) => {
                       const r = compraFuturaCalc({ fipe: F, depreciacao: d, acimaFipe: acima, horizonte });
-                      const cF = carrosNecessarios(mesAlvo.lacuna, r.margemFipe);
-                      const cP = carrosNecessarios(mesAlvo.lacuna, r.margemPretendido);
                       return (
                         <Fragment key={d}>
                           <td style={{ ...TD, borderLeft: "1px solid #e2e8f0" }}>{BRL(r.compra)}</td>
-                          <td style={{ ...TD, fontWeight: 800, color: cF == null ? "#94a3b8" : "#1d4ed8" }}>{cF == null ? "—" : cF}</td>
-                          <td style={{ ...TD, fontWeight: 800, color: cP == null ? "#94a3b8" : "#7c3aed" }}>{cP == null ? "—" : cP}</td>
+                          <td style={{ ...TD, fontWeight: 800, color: "#1d4ed8" }}>{celulaCarros(mesAlvo.lacunaFipe, r.margemFipe)}</td>
+                          <td style={{ ...TD, fontWeight: 800, color: "#7c3aed" }}>{celulaCarros(mesAlvo.lacunaPret, r.margemPretendido)}</td>
                         </Fragment>
                       );
                     })}
@@ -136,7 +157,7 @@ export default function ComprasFuturas() {
           </div>
           <p style={{ fontSize: 12, color: "#64748b", marginTop: -8, marginBottom: 16 }}>Cada célula mostra quantos carros dessa opção cobrem a lacuna do mês, considerando o horizonte de {horizonte} dias.</p>
 
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Datas sugeridas para as compras</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Datas sugeridas para as compras (cobrem o vencimento de {mes(mesAlvo.mes)})</div>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 16 }}>
             {datasCompra.map((d) => (
               <div key={d} style={{ border: "1px solid #e2e8f0", borderRadius: 12, padding: 12 }}>
@@ -146,18 +167,18 @@ export default function ComprasFuturas() {
             ))}
           </div>
 
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Micro e macro: resultado por horizonte de venda</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Micro e macro: resultado por horizonte de venda (FIPE do teto)</div>
           <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
               <thead><tr>
                 <th style={{ ...TH, textAlign: "left" }}>Horizonte</th>
                 <th style={TH}>J.E.T até a venda</th>
-                <th style={{ ...TH, color: "#1d4ed8" }}>Margem · venda FIPE</th>
+                <th style={{ ...TH, color: "#1d4ed8" }}>Margem · FIPE</th>
                 <th style={{ ...TH, color: "#7c3aed" }}>Margem · pretendido</th>
               </tr></thead>
               <tbody>
                 {HORIZONTES.map((h) => {
-                  const r = compraFuturaCalc({ fipe: fipes[Math.floor(fipes.length / 2)] || 0, depreciacao: 30, acimaFipe: acima, horizonte: h });
+                  const r = compraFuturaCalc({ fipe: teto, depreciacao: 30, acimaFipe: acima, horizonte: h });
                   return (
                     <tr key={h}>
                       <td style={{ ...TD, textAlign: "left", fontWeight: 800 }}>{h} dias</td>
@@ -170,7 +191,7 @@ export default function ComprasFuturas() {
               </tbody>
             </table>
           </div>
-          <p style={{ fontSize: 12, color: "#64748b", marginTop: 8 }}>Exemplo com 30% de depreciação, na FIPE do meio da faixa. Taxa de {TAXA_PADRAO.toString().replace(".", ",")}% a.m.</p>
+          <p style={{ fontSize: 12, color: "#64748b", marginTop: 8 }}>Exemplo com 30% de depreciação, na FIPE do teto da faixa. Mesma regra do J.E.T e do ponto de equilíbrio.</p>
         </>
       )}
     </section>

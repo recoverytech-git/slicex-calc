@@ -6,6 +6,8 @@
  * - J.E.T até o horizonte de venda = juros do mês ÷ 30 × dias. Juros do mês = compra × taxa.
  * - Compras acontecem nos dias 1, 15 e último dia do mês; o vencimento é 30 dias depois.
  */
+import { jetEm } from "./jetCapital";
+
 export const TAXA_PADRAO = 3.9;
 export const DEPRECIACOES = [30, 20, 15];
 export const HORIZONTES = [15, 30, 60, 120, 180, 360];
@@ -34,7 +36,8 @@ export function compraFuturaCalc({ fipe, depreciacao, acimaFipe = 0, horizonte =
   const F = Number(fipe) || 0;
   const compra = F * (1 - depreciacao / 100);
   const jurosMes = compra * (taxa / 100);
-  const jetHorizonte = (jurosMes / 30) * horizonte;
+  // mesma regra do J.E.T: 1 parcela, diário = juros do mês ÷ 30, dias = horizonte desde a compra
+  const jetHorizonte = jetEm({ parcelas: 1, diario: jurosMes / 30, dias: 0 }, horizonte);
   const pret = F + (Number(acimaFipe) || 0);
   return {
     compra,
@@ -71,4 +74,27 @@ export function distribuirCompras(n, datas) {
   const base = Math.floor(n / datas.length);
   const extra = n % datas.length;
   return datas.map((d, i) => ({ data: d, carros: base + (i < extra ? 1 : 0) })).filter((x) => x.carros > 0);
+}
+
+/**
+ * Combinação mínima de carros (a a 30%, b a 20%, c a 15%) que cobre a lacuna.
+ * margens: margem de um carro de cada depreciação, com a mesma FIPE e o mesmo horizonte.
+ */
+export function planoMinimoCarros(lacuna, { m30, m20, m15 }, maxPorTipo = 12) {
+  if (!(lacuna > 0)) return { total: 0, a: 0, b: 0, c: 0, cobertura: 0 };
+  const lim = (m) => (m > 0 ? maxPorTipo : 0);
+  let best = null;
+  for (let a = 0; a <= lim(m30); a++) {
+    for (let b = 0; b <= lim(m20); b++) {
+      for (let c = 0; c <= lim(m15); c++) {
+        const cob = a * m30 + b * m20 + c * m15;
+        if (cob < lacuna) continue;
+        const total = a + b + c;
+        if (!best || total < best.total || (total === best.total && cob > best.cobertura)) {
+          best = { total, a, b, c, cobertura: cob };
+        }
+      }
+    }
+  }
+  return best;
 }

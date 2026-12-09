@@ -40,3 +40,67 @@ export function coberturaPorMes(veiculos, vencimentos) {
       lacuna: Math.max(0, g.juros - g.margem),
     }));
 }
+
+export function margemFipeReal(v) {
+  return (Number(v.fipe) || 0) - (Number(v.compra) || 0) - (Number(v.juros_hoje) || 0);
+}
+
+export function addMeses(ym, n) {
+  const [a, m] = ym.split("-").map(Number);
+  const d = new Date(a, m - 1 + n, 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
+}
+
+/** Meses da visão: do mês atual (ou do primeiro vencimento anterior) até, no mínimo, `minimo` meses à frente. */
+export function mesesJanela(hojeISO, vencimentos, minimo = 6) {
+  const hoje = mesDe(hojeISO);
+  const meses = vencimentos.map((x) => mesDe(x.vencimento));
+  const inicio = meses.length ? [hoje, ...meses].sort()[0] : hoje;
+  const fim = [addMeses(hoje, minimo), ...meses].sort().reverse()[0];
+  const out = [];
+  let m = inicio;
+  while (m <= fim && out.length < 600) { out.push(m); m = addMeses(m, 1); }
+  return out;
+}
+
+/**
+ * Cobertura pelos dois valores de referência (FIPE e pretendido), por mês.
+ * Margem FIPE = FIPE - compra - J.E.T hoje; margem pretendido = pretendido - compra - J.E.T hoje.
+ * Veículos com várias parcelas dividem a margem entre os meses dos vencimentos.
+ */
+export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
+  const porId = Object.fromEntries(veiculos.map((v) => [v.id, v]));
+  const qtd = {};
+  vencimentos.forEach((x) => { qtd[x.id] = (qtd[x.id] || 0) + 1; });
+  const acc = {};
+  vencimentos.forEach((x) => {
+    const m = mesDe(x.vencimento);
+    if (!acc[m]) acc[m] = { juros: 0, mF: 0, mP: 0, placas: new Set() };
+    const g = acc[m];
+    g.juros += Number(x.juros) || 0;
+    g.placas.add(x.placa);
+    const v = porId[x.id];
+    if (v) {
+      const k = qtd[x.id] || 1;
+      g.mF += margemFipeReal(v) / k;
+      g.mP += margemRealFinal(v) / k;
+    }
+  });
+  const hojeMes = mesDe(hojeISO);
+  return meses.map((m) => {
+    const g = acc[m] || { juros: 0, mF: 0, mP: 0, placas: new Set() };
+    return {
+      mes: m,
+      vencido: m < hojeMes,
+      juros: g.juros,
+      margemFipe: g.mF,
+      margemPret: g.mP,
+      cobFipe: g.juros > 0 ? g.mF / g.juros : null,
+      cobPret: g.juros > 0 ? g.mP / g.juros : null,
+      lacunaFipe: Math.max(0, g.juros - g.mF),
+      lacunaPret: Math.max(0, g.juros - g.mP),
+      placas: [...g.placas],
+      qtd: g.placas.size,
+    };
+  });
+}
