@@ -1,3 +1,4 @@
+import VencimentosEstoque from "../components/VencimentosEstoque";
 import { JetSobreCapital, PontoEquilibrioCarteira } from "../components/CarteiraJet";
 import PrevisaoMeta from "../components/PrevisaoMeta";
 import ComparativoMeses from "../components/ComparativoMeses";
@@ -211,6 +212,8 @@ export default function Custos() {
               <div className="db-kpi"><div className="db-kpi-top"><span className="db-kpi-l">Margem estimada acima da FIPE</span></div><div className="db-kpi-v" style={{ color: corLucro(estoque.margemPret) }}>{PCT(estoque.margemPret)}</div><div className="db-kpi-s">lucro pretendido ÷ potencial pretendido</div></div>
             </div>
           </section>
+
+          <VencimentosEstoque />
 
           <JetSobreCapital />
 
