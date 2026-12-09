@@ -1,3 +1,4 @@
+import ComprasFuturas from "../components/ComprasFuturas";
 import VencimentosEstoque from "../components/VencimentosEstoque";
 import { JetSobreCapital, PontoEquilibrioCarteira } from "../components/CarteiraJet";
 import PrevisaoMeta from "../components/PrevisaoMeta";
@@ -214,6 +215,8 @@ export default function Custos() {
           </section>
 
           <VencimentosEstoque />
+
+          <ComprasFuturas />
 
           <JetSobreCapital />
 
