@@ -48,3 +48,12 @@ export function carrosPorFaixa(capital, min, max, passo, depreciacao) {
   }
   return out;
 }
+
+/** Preço médio entre a FIPE mínima e a máxima (usado como referência da simulação). */
+export function fipeMedia(min, max) {
+  const a = Number(min) || 0;
+  const b = Number(max) || 0;
+  if (!(a > 0) && !(b > 0)) return 0;
+  if (!(b >= a)) return a || b;
+  return (a + b) / 2;
+}
