@@ -3,7 +3,7 @@ import { Rocket, CircleDollarSign, Layers, Gauge, TrendingUp, Wallet } from "luc
 import DbCabeca from "./DbCabeca";
 import { useAuth } from "../lib/auth";
 import { useRascunho } from "../lib/rascunho";
-import { cenarioAlavancar, carrosPorFaixa, fipeMedia } from "../lib/alavancar";
+import { cenarioAlavancar, carrosPorFaixa, fipeMedia, vendaAntecipada } from "../lib/alavancar";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const NUM = (n) => Number(n || 0).toLocaleString("pt-BR", { maximumFractionDigits: 2 });
@@ -95,6 +95,9 @@ export default function Alavancar() {
     taxa: Number(String(form.taxa).replace(",", ".")) || 3.9, meses: Number(form.meses) || 36, sistema: form.sistema,
   }), [form, F]);
   const faixa = useMemo(() => carrosPorFaixa(num(form.capital), num(form.fipeMin), num(form.fipeMax), num(form.passo) || 5000, Number(form.dep) || 30), [form]);
+  const taxaNum = Number(String(form.taxa).replace(",", ".")) || 3.9;
+  const antecipada = useMemo(() => vendaAntecipada(cen, taxaNum, [15, 30, 45, 60]), [cen, taxaNum]);
+  const venda30 = antecipada.find((x) => x.dias === 30);
   if (!pode) return null;
 
   const campo = { width: "100%", padding: "11px 13px", borderRadius: 12, border: "1px solid #e2e8f0", fontSize: 14, background: "#fff", color: "#0f172a" };
@@ -139,9 +142,9 @@ export default function Alavancar() {
             <Kpi icone={TrendingUp} rotulo="Juros totais" valor={BRL(cen.jurosTotal)} sub={`total pago ${BRL(cen.totalPago)}`} cor="#b91c1c" fundo="linear-gradient(135deg,#fef2f2,#ffffff)" />
             <Kpi icone={Layers} rotulo="Carros com o capital" valor={`${cen.carros}`} sub={`equivalente a ${NUM(cen.carrosEq)} · sobra ${BRL(cen.saldoNaoAlocado)}`} cor="#7c3aed" fundo="linear-gradient(135deg,#f5f3ff,#ffffff)" />
             <Kpi icone={Gauge} rotulo="Compra por carro" valor={BRL(cen.compra)} sub={`preço médio ${BRL(F)} − ${form.dep}%`} />
-            <Kpi icone={CircleDollarSign} rotulo="Carros por mês para pagar a parcela" valor={`${cen.carrosPorMes ?? "—"}`} sub={`parcela ÷ margem de ${BRL(cen.margemBrutaCarro)} por carro`} cor="#1d4ed8" fundo="linear-gradient(135deg,#eff6ff,#ffffff)" />
+            <Kpi icone={CircleDollarSign} rotulo="Carros por mês (venda em 30 dias)" valor={`${venda30?.carrosPorMes ?? "—"}`} sub={`parcela ÷ margem líquida de ${BRL(venda30?.margemLiqCarro ?? 0)} por carro (já desconta o juros até a venda)`} cor="#1d4ed8" fundo="linear-gradient(135deg,#eff6ff,#ffffff)" />
             <Kpi icone={TrendingUp} rotulo="Margem bruta total" valor={BRL(cen.margemBrutaTotal)} sub="todos os carros do capital" cor="#059669" fundo="linear-gradient(135deg,#ecfdf5,#ffffff)" />
-            <Kpi icone={CircleDollarSign} rotulo="Margem líquida (após juros)" valor={BRL(cen.margemLiquida)} sub={cen.cobreJuros ? "a margem cobre o juros total" : "a margem NÃO cobre o juros total"} cor={cen.margemLiquida < 0 ? "#b91c1c" : "#059669"} fundo={cen.margemLiquida < 0 ? "linear-gradient(135deg,#fef2f2,#ffffff)" : "linear-gradient(135deg,#ecfdf5,#ffffff)"} />
+            <Kpi icone={CircleDollarSign} rotulo="Margem líquida (juros do financiamento inteiro)" valor={BRL(cen.margemLiquida)} sub={cen.cobreJuros ? "a margem cobre o juros total" : "a margem NÃO cobre o juros total"} cor={cen.margemLiquida < 0 ? "#b91c1c" : "#059669"} fundo={cen.margemLiquida < 0 ? "linear-gradient(135deg,#fef2f2,#ffffff)" : "linear-gradient(135deg,#ecfdf5,#ffffff)"} />
           </div>
 
           {secao("3. Saldo devedor ao longo do prazo (passe o mouse no gráfico)")}
@@ -159,14 +162,31 @@ export default function Alavancar() {
                 <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Carros por mês para cobrir a parcela</td><td style={{ ...TD, fontWeight: 800, color: "#1d4ed8" }}>{cen.carrosPorMes ?? "—"}</td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>parcela ÷ margem bruta por carro, arredondado para cima</td></tr>
                 <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Margem bruta total</td><td style={{ ...TD, color: "#059669", fontWeight: 800 }}>{BRL(cen.margemBrutaTotal)}</td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>carros equivalentes × margem bruta por carro</td></tr>
                 <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Juros totais do financiamento</td><td style={{ ...TD, color: "#b91c1c", fontWeight: 800 }}>{BRL(cen.jurosTotal)}</td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>soma dos juros de todas as parcelas</td></tr>
-                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Margem líquida</td><td style={{ ...TD, fontWeight: 800, color: cen.margemLiquida < 0 ? "#b91c1c" : "#059669" }}>{BRL(cen.margemLiquida)}</td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>margem bruta total − juros totais</td></tr>
+                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Margem líquida (juros do financiamento inteiro)</td><td style={{ ...TD, fontWeight: 800, color: cen.margemLiquida < 0 ? "#b91c1c" : "#059669" }}>{BRL(cen.margemLiquida)}</td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>margem bruta total − juros totais</td></tr>
                 <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>A margem cobre o juros?</td><td style={TD}><span style={pill(cen.cobreJuros)}>{cen.cobreJuros ? "Sim" : "Não"}</span></td><td style={{ ...TD, textAlign: "left", color: "#64748b" }}>compara margem bruta total com juros totais</td></tr>
               </tbody>
             </table>
           </div>
           {!cen.cobreJuros && <p style={{ marginTop: 10, color: "#b91c1c", fontWeight: 700 }}>Atenção: com esta margem por carro, o financiamento só fecha se os carros forem vendidos mais rápido ou se a margem por carro for maior.</p>}
 
-          {secao("5. Quantidade de veículos por faixa de FIPE (mesmo capital)")}
+          {secao("5. Venda antecipada: cada carro vendido em 15 a 60 dias")}
+          <div className="db-tbl-wrap" style={{ border: "1px solid #e2e8f0", borderRadius: 16, overflow: "hidden" }}>
+            <table style={{ width: "100%", borderCollapse: "collapse" }}>
+              <thead><tr>
+                <th style={{ ...TH, textAlign: "left" }}>Indicador</th>
+                {antecipada.map((x) => <th key={x.dias} style={TH}>Venda em {x.dias} dias</th>)}
+              </tr></thead>
+              <tbody>
+                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Juros até a venda (por carro)</td>{antecipada.map((x) => <td key={x.dias} style={{ ...TD, color: "#b45309" }}>{BRL(x.jurosCarro)}</td>)}</tr>
+                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Margem líquida por carro</td>{antecipada.map((x) => <td key={x.dias} style={{ ...TD, fontWeight: 800, color: x.margemLiqCarro < 0 ? "#b91c1c" : "#059669" }}>{BRL(x.margemLiqCarro)}</td>)}</tr>
+                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Carros por mês para cobrir a parcela</td>{antecipada.map((x) => <td key={x.dias} style={{ ...TD, fontWeight: 800, color: "#1d4ed8" }}>{x.carrosPorMes ?? "—"}</td>)}</tr>
+                <tr><td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>Margem líquida total (todos os carros)</td>{antecipada.map((x) => <td key={x.dias} style={{ ...TD, fontWeight: 800, color: x.margemLiqTotal < 0 ? "#b91c1c" : "#059669" }}>{BRL(x.margemLiqTotal)}</td>)}</tr>
+              </tbody>
+            </table>
+          </div>
+          <p style={{ fontSize: 12, color: "#64748b", marginTop: 8 }}>Juros até a venda = compra × taxa ÷ 30 × dias. Quanto mais cedo o carro sai, menos juros ele consome e mais margem sobra para pagar a parcela.</p>
+
+          {secao("6. Quantidade de veículos por faixa de FIPE (mesmo capital)")}
           <div className="db-tbl-wrap" style={{ border: "1px solid #e2e8f0", borderRadius: 16, overflow: "hidden" }}>
             <table style={{ width: "100%", borderCollapse: "collapse" }}>
               <thead><tr>

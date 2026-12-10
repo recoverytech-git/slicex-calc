@@ -57,3 +57,24 @@ export function fipeMedia(min, max) {
   if (!(b >= a)) return a || b;
   return (a + b) / 2;
 }
+
+/**
+ * Venda antecipada: cada carro vendido em `dias` dias.
+ * Juros até a venda (por carro) = compra × taxa ÷ 30 × dias.
+ * Margem líquida por carro = margem bruta − juros até a venda.
+ * Carros por mês = parcela ÷ margem líquida por carro (arredonda para cima).
+ */
+export function vendaAntecipada(cen, taxa = 3.9, dias = [15, 30, 45, 60]) {
+  if (!cen) return [];
+  return dias.map((d) => {
+    const jurosCarro = cen.compra * (taxa / 100) / 30 * d;
+    const margemLiqCarro = cen.margemBrutaCarro - jurosCarro;
+    return {
+      dias: d,
+      jurosCarro,
+      margemLiqCarro,
+      margemLiqTotal: margemLiqCarro * cen.carrosEq,
+      carrosPorMes: cen.parcelaInicial > 0 && margemLiqCarro > 0 ? Math.ceil(cen.parcelaInicial / margemLiqCarro) : null,
+    };
+  });
+}

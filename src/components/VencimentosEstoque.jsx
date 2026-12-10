@@ -19,6 +19,8 @@ export default function VencimentosEstoque() {
   const [dados, setDados] = useState(null);
   const [erro, setErro] = useState(null);
   const [atualizadoEm, setAtualizadoEm] = useState(null);
+  const [statusFiltro, setStatusFiltro] = useState("todos");
+  const [pagina, setPagina] = useState(1);
 
   useEffect(() => {
     if (!pode || !supabaseConfigurado) return undefined;
@@ -44,7 +46,13 @@ export default function VencimentosEstoque() {
   const linhas = coberturaDual(veics, vencs, meses, hoje);
   const soma = (k) => linhas.reduce((s, l) => s + (l[k] || 0), 0);
   const jetHoje = veics.filter((v) => v.status !== "vendido").reduce((s, v) => s + (Number(v.saldo_juros ?? v.juros_hoje) || 0), 0);
-  const porVeiculo = veics.map((v) => ({ v, itens: vencs.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
+  const todos = veics.map((v) => ({ v, itens: vencs.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
+  const filtrados = statusFiltro === "todos" ? todos : todos.filter(({ v }) => v.status === statusFiltro);
+  const POR_PAGINA = 6;
+  const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
+  const paginaAtual = Math.min(pagina, totalPaginas);
+  const porVeiculo = filtrados.slice((paginaAtual - 1) * POR_PAGINA, paginaAtual * POR_PAGINA);
+  const STATUS = [["todos", "Todos"], ["em_preparacao", "Em preparação"], ["disponivel", "Disponível"], ["reservado", "Reservado"], ["vendido", "Vendido"]];
 
   return (
     <section className="db-card">
@@ -122,7 +130,15 @@ export default function VencimentosEstoque() {
             </div>
           </div>
 
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Veículo por veículo: J.E.T até hoje (ou até a venda), pagamentos e saldo</div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, margin: "4px 0 10px" }}>
+            <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a" }}>Veículo por veículo: J.E.T até hoje (ou até a venda), pagamentos e saldo</div>
+            <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, fontWeight: 700, color: "#475569" }}>
+              Status
+              <select value={statusFiltro} onChange={(e) => { setStatusFiltro(e.target.value); setPagina(1); }} style={{ padding: "7px 10px", borderRadius: 10, border: "1px solid #e2e8f0", fontSize: 13, background: "#fff" }}>
+                {STATUS.map(([val, rot]) => <option key={val} value={val}>{rot}</option>)}
+              </select>
+            </label>
+          </div>
           <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
             <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
               <thead><tr>
@@ -162,6 +178,14 @@ export default function VencimentosEstoque() {
                 })}
               </tbody>
             </table>
+          </div>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginTop: 12 }}>
+            <span style={{ fontSize: 12, color: "#64748b" }}>{filtrados.length} veículo(s) · mostrando {porVeiculo.length} nesta página (máximo {POR_PAGINA})</span>
+            <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+              <button type="button" disabled={paginaAtual <= 1} onClick={() => setPagina(paginaAtual - 1)} style={{ height: 34, padding: "0 14px", borderRadius: 10, border: "1px solid #e2e8f0", background: "#fff", fontWeight: 700, cursor: paginaAtual <= 1 ? "not-allowed" : "pointer", opacity: paginaAtual <= 1 ? 0.5 : 1 }}>Anterior</button>
+              <span style={{ fontSize: 13, fontWeight: 700, color: "#334155" }}>Página {paginaAtual} de {totalPaginas}</span>
+              <button type="button" disabled={paginaAtual >= totalPaginas} onClick={() => setPagina(paginaAtual + 1)} style={{ height: 34, padding: "0 14px", borderRadius: 10, border: "1px solid #e2e8f0", background: "#fff", fontWeight: 700, cursor: paginaAtual >= totalPaginas ? "not-allowed" : "pointer", opacity: paginaAtual >= totalPaginas ? 0.5 : 1 }}>Próxima</button>
+            </div>
           </div>
         </>
       )}
