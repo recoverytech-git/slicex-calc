@@ -11,8 +11,14 @@ export function mesDe(iso) {
   return String(iso).slice(0, 7);
 }
 
+/** Saldo de juros: J.E.T até hoje (ou até a venda) menos os pagamentos já feitos. */
+export function saldoJuros(v) {
+  if (v.saldo_juros != null) return Number(v.saldo_juros) || 0;
+  return Number(v.juros_hoje) || 0;
+}
+
 export function margemRealFinal(v) {
-  return (Number(v.pretendido) || 0) - (Number(v.compra) || 0) - (Number(v.juros_hoje) || 0);
+  return (Number(v.pretendido) || 0) - (Number(v.compra) || 0) - saldoJuros(v);
 }
 
 export function coberturaPorMes(veiculos, vencimentos) {
@@ -42,7 +48,7 @@ export function coberturaPorMes(veiculos, vencimentos) {
 }
 
 export function margemFipeReal(v) {
-  return (Number(v.fipe) || 0) - (Number(v.compra) || 0) - (Number(v.juros_hoje) || 0);
+  return (Number(v.fipe) || 0) - (Number(v.compra) || 0) - saldoJuros(v);
 }
 
 export function addMeses(ym, n) {

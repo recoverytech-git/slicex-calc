@@ -43,7 +43,7 @@ export default function VencimentosEstoque() {
   const meses = mesesJanela(hoje, vencs, 6);
   const linhas = coberturaDual(veics, vencs, meses, hoje);
   const soma = (k) => linhas.reduce((s, l) => s + (l[k] || 0), 0);
-  const jetHoje = veics.filter((v) => v.status !== "vendido").reduce((s, v) => s + (Number(v.juros_hoje) || 0), 0);
+  const jetHoje = veics.filter((v) => v.status !== "vendido").reduce((s, v) => s + (Number(v.saldo_juros ?? v.juros_hoje) || 0), 0);
   const porVeiculo = veics.map((v) => ({ v, itens: vencs.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
 
   return (
@@ -122,33 +122,44 @@ export default function VencimentosEstoque() {
             </div>
           </div>
 
-          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Veículo por veículo</div>
+          <div style={{ fontSize: 14, fontWeight: 800, color: "#0f172a", margin: "4px 0 8px" }}>Veículo por veículo: J.E.T até hoje (ou até a venda), pagamentos e saldo</div>
           <div style={{ overflowX: "auto", border: "1px solid #e2e8f0", borderRadius: 14 }}>
-            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 760 }}>
+            <table style={{ width: "100%", borderCollapse: "collapse", minWidth: 900 }}>
               <thead><tr>
                 <th style={{ ...TH, textAlign: "left" }}>Veículo</th>
                 <th style={{ ...TH, textAlign: "left" }}>Aquisição</th>
                 <th style={{ ...TH, textAlign: "left" }}>Status</th>
-                <th style={{ ...TH, textAlign: "left" }}>Vencimentos e juros</th>
+                <th style={{ ...TH, color: "#b45309" }}>J.E.T até hoje / venda</th>
+                <th style={{ ...TH, color: "#0f766e" }}>Pagamentos</th>
+                <th style={{ ...TH, color: "#b91c1c" }}>Saldo de juros</th>
+                <th style={{ ...TH, textAlign: "left" }}>Vencimentos</th>
               </tr></thead>
               <tbody>
-                {porVeiculo.map(({ v, itens }) => (
-                  <tr key={v.id}>
-                    <td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>{v.modelo}<div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{v.placa}</div></td>
-                    <td style={{ ...TD, textAlign: "left" }}>{dataBR(v.aquis)}</td>
-                    <td style={{ ...TD, textAlign: "left" }}>{v.status}</td>
-                    <td style={{ ...TD, textAlign: "left" }}>
-                      {itens.length === 0 && <span style={{ color: "#64748b" }}>sem financiamento</span>}
-                      {itens.map((x) => (
-                        <div key={`${x.parcela}-${x.vencimento}`} style={{ fontSize: 13 }}>
-                          {x.parcela > 1 ? `Parcela ${x.parcela} · ` : ""}{dataBR(x.vencimento)} · <b style={{ color: "#b45309" }}>{BRL(x.juros)}</b>
-                          {v.status === "vendido" && x.venda && x.vencimento > x.venda && <span style={{ color: "#0f766e", fontWeight: 700 }}> · abatido na venda ({dataBR(x.venda)})</span>}
-                          {v.status === "vendido" && x.venda && x.vencimento <= x.venda && <span style={{ color: "#64748b" }}> · vencido antes da venda</span>}
-                        </div>
-                      ))}
-                    </td>
-                  </tr>
-                ))}
+                {porVeiculo.map(({ v, itens }) => {
+                  const jet = Number(v.jet_ate ?? v.juros_hoje) || 0;
+                  const pago = Number(v.juros_pago) || 0;
+                  const saldo = Number(v.saldo_juros ?? (jet - pago));
+                  return (
+                    <tr key={v.id}>
+                      <td style={{ ...TD, textAlign: "left", fontWeight: 700 }}>{v.modelo}<div style={{ fontSize: 12, color: "#64748b", fontWeight: 500 }}>{v.placa}</div></td>
+                      <td style={{ ...TD, textAlign: "left" }}>{dataBR(v.aquis)}</td>
+                      <td style={{ ...TD, textAlign: "left" }}>{v.status}</td>
+                      <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{BRL(jet)}</td>
+                      <td style={{ ...TD, fontWeight: 700, color: "#0f766e" }}>{BRL(pago)}</td>
+                      <td style={{ ...TD, fontWeight: 800, color: saldo > 0 ? "#b91c1c" : "#059669" }}>{BRL(saldo)}</td>
+                      <td style={{ ...TD, textAlign: "left" }}>
+                        {itens.length === 0 && <span style={{ color: "#64748b" }}>sem financiamento</span>}
+                        {itens.map((x) => (
+                          <div key={`${x.parcela}-${x.vencimento}`} style={{ fontSize: 13 }}>
+                            {x.parcela > 1 ? `Parcela ${x.parcela} · ` : ""}{dataBR(x.vencimento)} · <b style={{ color: "#b45309" }}>{BRL(x.juros)}</b>
+                            {v.status === "vendido" && x.venda && x.vencimento > x.venda && <span style={{ color: "#0f766e", fontWeight: 700 }}> · abatido na venda</span>}
+                            {v.status === "vendido" && x.venda && x.vencimento <= x.venda && <span style={{ color: "#64748b" }}> · vencido antes da venda</span>}
+                          </div>
+                        ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

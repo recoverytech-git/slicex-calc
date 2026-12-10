@@ -1,3 +1,4 @@
+import PagamentosJuros from "../components/PagamentosJuros";
 import { numeroBR as numero } from "../lib/numeroBR";
 import { recalcularFinanciamento } from "../lib/recalcFinanciamento";
 import { jurosAcumuladoVeiculo } from "../lib/juros";
@@ -310,6 +311,9 @@ export default function VeiculoDetalheVisual() {
 
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
+        <div className="cc-novo px-4 pt-3">
+          <PagamentosJuros veiculoId={id} financeiro={financeiro} />
+        </div>
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"
