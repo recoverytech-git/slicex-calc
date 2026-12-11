@@ -3,7 +3,7 @@ import { CalendarClock, Info } from "lucide-react";
 import DbCabeca from "./DbCabeca";
 import { supabase, supabaseConfigurado } from "../lib/supabase";
 import { usePermissaoPropria } from "../lib/permissoes";
-import { coberturaDual, mesesJanela } from "../lib/vencimentos";
+import { coberturaDual, mesesJanela, alocarPagamentos } from "../lib/vencimentos";
 
 const BRL = (n) => Number(n || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 const X = (n) => (n == null ? "—" : `${Number(n).toLocaleString("pt-BR", { maximumFractionDigits: 2 })}x`);
@@ -46,7 +46,8 @@ export default function VencimentosEstoque() {
   const linhas = coberturaDual(veics, vencs, meses, hoje);
   const soma = (k) => linhas.reduce((s, l) => s + (l[k] || 0), 0);
   const jetHoje = veics.filter((v) => v.status !== "vendido").reduce((s, v) => s + (Number(v.saldo_juros ?? v.juros_hoje) || 0), 0);
-  const todos = veics.map((v) => ({ v, itens: vencs.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
+  const alocados = alocarPagamentos(vencs, veics);
+  const todos = veics.map((v) => ({ v, itens: alocados.filter((x) => x.id === v.id).sort((a, b) => a.vencimento.localeCompare(b.vencimento)) }));
   const filtrados = statusFiltro === "todos" ? todos : todos.filter(({ v }) => v.status === statusFiltro);
   const POR_PAGINA = 6;
   const totalPaginas = Math.max(1, Math.ceil(filtrados.length / POR_PAGINA));
@@ -76,6 +77,8 @@ export default function VencimentosEstoque() {
                   <th style={{ ...TH, textAlign: "left" }} rowSpan={2}>Mês</th>
                   <th style={TH} rowSpan={2}>Veículos</th>
                   <th style={{ ...TH, color: "#b45309" }} rowSpan={2}>Juros a vencer</th>
+                  <th style={{ ...TH, color: "#0f766e" }} rowSpan={2}>Pago</th>
+                  <th style={{ ...TH, color: "#b91c1c" }} rowSpan={2}>Em aberto</th>
                   <th style={{ ...TH, color: "#0f766e" }} rowSpan={2}>Abatido na venda</th>
                   <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#1d4ed8", borderLeft: "1px solid #e2e8f0" }}>Pela FIPE</th>
                   <th colSpan={3} style={{ ...TH, textAlign: "center", color: "#7c3aed", borderLeft: "1px solid #e2e8f0" }}>Pelo pretendido</th>
@@ -94,6 +97,8 @@ export default function VencimentosEstoque() {
                     </td>
                     <td style={TD}>{l.qtd}</td>
                     <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{l.juros > 0 ? BRL(l.juros) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: 700, color: "#0f766e" }}>{l.pago > 0 ? BRL(l.pago) : "—"}</td>
+                    <td style={{ ...TD, fontWeight: 800, color: l.aberto > 0 ? "#b91c1c" : "#059669" }}>{l.juros > 0 ? BRL(l.aberto) : "—"}</td>
                     <td style={{ ...TD, fontWeight: 700, color: "#0f766e" }}>{l.abatido > 0 ? BRL(l.abatido) : "—"}</td>
                     <td style={{ ...TD, borderLeft: "1px solid #e2e8f0", color: l.margemFipe < 0 ? "#b91c1c" : "#334155" }}>{l.juros > 0 ? BRL(l.margemFipe) : "—"}</td>
                     <td style={{ ...TD, fontWeight: 800, color: l.cobFipe != null && l.cobFipe < 1 ? "#b91c1c" : "#059669" }}>{X(l.cobFipe)}</td>
@@ -107,6 +112,8 @@ export default function VencimentosEstoque() {
                   <td style={{ ...TD, textAlign: "left", fontWeight: 800 }}>Total do período</td>
                   <td style={TD}>—</td>
                   <td style={{ ...TD, fontWeight: 800, color: "#b45309" }}>{BRL(soma("juros"))}</td>
+                  <td style={{ ...TD, fontWeight: 700, color: "#0f766e" }}>{BRL(soma("pago"))}</td>
+                  <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(soma("aberto"))}</td>
                   <td style={{ ...TD, fontWeight: 800, color: "#0f766e" }}>{BRL(soma("abatido"))}</td>
                   <td style={TD} colSpan={2}>—</td>
                   <td style={{ ...TD, fontWeight: 800, color: "#b91c1c" }}>{BRL(soma("lacunaFipe"))}</td>
@@ -167,7 +174,7 @@ export default function VencimentosEstoque() {
                         {itens.length === 0 && <span style={{ color: "#64748b" }}>sem financiamento</span>}
                         {itens.map((x) => (
                           <div key={`${x.parcela}-${x.vencimento}`} style={{ fontSize: 13 }}>
-                            {x.parcela > 1 ? `Parcela ${x.parcela} · ` : ""}{dataBR(x.vencimento)} · <b style={{ color: "#b45309" }}>{BRL(x.juros)}</b>
+                            {x.parcela > 1 ? `Parcela ${x.parcela} · ` : `Venc. ${x.parcela} · `}{dataBR(x.vencimento)} · <b style={{ color: "#b45309" }}>{BRL(x.juros)}</b> · <span style={{ color: "#0f766e" }}>pago {BRL(x.pago)}</span> · <span style={{ color: x.aberto > 0 ? "#b91c1c" : "#059669", fontWeight: 700 }}>aberto {BRL(x.aberto)}</span>
                             {v.status === "vendido" && x.venda && x.vencimento > x.venda && <span style={{ color: "#0f766e", fontWeight: 700 }}> · abatido na venda</span>}
                             {v.status === "vendido" && x.venda && x.vencimento <= x.venda && <span style={{ color: "#64748b" }}> · vencido antes da venda</span>}
                           </div>

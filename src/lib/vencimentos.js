@@ -76,21 +76,23 @@ export function mesesJanela(hojeISO, vencimentos, minimo = 6) {
  */
 export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
   const porId = Object.fromEntries(veiculos.map((v) => [v.id, v]));
+  const itens = alocarPagamentos(vencimentos, veiculos);
   const ativo = (x) => { const v = porId[x.id]; return v && v.status !== "vendido"; };
   const qtd = {};
-  vencimentos.forEach((x) => { if (ativo(x)) qtd[x.id] = (qtd[x.id] || 0) + 1; });
+  itens.forEach((x) => { if (ativo(x)) qtd[x.id] = (qtd[x.id] || 0) + 1; });
   const acc = {};
-  const get = (m) => { if (!acc[m]) acc[m] = { juros: 0, abatido: 0, mF: 0, mP: 0, placas: new Set(), placasAbat: new Set() }; return acc[m]; };
-  vencimentos.forEach((x) => {
+  const get = (m) => { if (!acc[m]) acc[m] = { juros: 0, pago: 0, aberto: 0, abatido: 0, mF: 0, mP: 0, placas: new Set(), placasAbat: new Set() }; return acc[m]; };
+  itens.forEach((x) => {
     const m = mesDe(x.vencimento);
     const g = get(m);
     const v = porId[x.id];
     if (v && v.status === "vendido") {
-      // vendido antes do vencimento: o juros a vencer é abatido pela venda
       if (x.venda && x.vencimento > x.venda) { g.abatido += Number(x.juros) || 0; g.placasAbat.add(x.placa); }
       return;
     }
     g.juros += Number(x.juros) || 0;
+    g.pago += x.pago || 0;
+    g.aberto += x.aberto || 0;
     g.placas.add(x.placa);
     if (v) {
       const k = qtd[x.id] || 1;
@@ -105,6 +107,8 @@ export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
       mes: m,
       vencido: m < hojeMes,
       juros: g.juros,
+      pago: g.pago,
+      aberto: g.aberto,
       abatido: g.abatido,
       placasAbat: [...g.placasAbat],
       margemFipe: g.mF,
@@ -117,4 +121,26 @@ export function coberturaDual(veiculos, vencimentos, meses, hojeISO) {
       qtd: g.placas.size,
     };
   });
+}
+
+/**
+ * Abate os pagamentos de juros DENTRO de cada veículo, do vencimento mais antigo para o mais novo.
+ * Cada vencimento recebe: pago (abatido) e aberto (juros − pago).
+ */
+export function alocarPagamentos(vencimentos, veiculos) {
+  const porId = Object.fromEntries(veiculos.map((v) => [v.id, v]));
+  const grupos = {};
+  vencimentos.forEach((x) => { (grupos[x.id] ||= []).push(x); });
+  const saida = [];
+  Object.keys(grupos).forEach((id) => {
+    const v = porId[id];
+    let restante = v ? Number(v.juros_pago) || 0 : 0;
+    grupos[id].slice().sort((a, b) => a.vencimento.localeCompare(b.vencimento)).forEach((x) => {
+      const j = Number(x.juros) || 0;
+      const pg = Math.max(0, Math.min(j, restante));
+      restante -= pg;
+      saida.push({ ...x, pago: pg, aberto: j - pg });
+    });
+  });
+  return saida;
 }

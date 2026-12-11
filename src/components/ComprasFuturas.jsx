@@ -19,7 +19,8 @@ const dataBR = (iso) => { const [a, m, d] = iso.split("-"); return `${d}/${m}/${
 export default function ComprasFuturas() {
   const { perfil } = useAuth();
   const pode = perfil?.papel === "admin_master";
-  const [form, setForm] = useRascunho("custos.comprasFuturas", { min: "50.000", max: "80.000", passo: "5.000", acima: "4.000", mes: "", horizonte: "30" });
+  const [form, setForm] = useRascunho("custos.comprasFuturas", { min: "50.000", max: "80.000", passo: "5.000", acima: "4.000", mes: "", horizonte: "30", f30: "", f20: "", f15: "" });
+  const [veics, setVeics] = useState([]);
   const [linhas, setLinhas] = useState([]);
   const [erro, setErro] = useState(null);
 
@@ -31,6 +32,7 @@ export default function ComprasFuturas() {
       setErro(null);
       const hoje = data?.hoje || new Date().toISOString().slice(0, 10);
       setLinhas(coberturaDual(data?.veiculos || [], data?.vencimentos || [], mesesJanela(hoje, data?.vencimentos || [], 6), hoje));
+      setVeics(data?.veiculos || []);
     };
     carregar();
     const t = setInterval(carregar, 60000);
@@ -48,7 +50,8 @@ export default function ComprasFuturas() {
     if (!mesAlvo || !(teto > 0)) return null;
     const m = {};
     DEPRECIACOES.forEach((d) => {
-      const r = compraFuturaCalc({ fipe: teto, depreciacao: d, acimaFipe: acima, horizonte });
+      const fT = num(form[`f${d}`]) || teto;
+      const r = compraFuturaCalc({ fipe: fT, depreciacao: d, acimaFipe: acima, horizonte });
       m[`m${d}`] = chave === "fipe" ? r.margemFipe : r.margemPretendido;
     });
     return planoMinimoCarros(lacuna, m);
@@ -107,12 +110,35 @@ export default function ComprasFuturas() {
             {linhas.map((l) => <option key={l.mes} value={l.mes}>{mes(l.mes)}{l.lacunaFipe > 0 || l.lacunaPret > 0 ? " · com lacuna" : " · coberto"}</option>)}
           </select>
         </div>
+        {DEPRECIACOES.map((d) => (
+          <div key={d}><label style={LBL} htmlFor={`cf-f${d}`}>FIPE de referência · {d}% (R$)</label><input id={`cf-f${d}`} className="db-input" placeholder={`Vazio = teto (${BRL(teto)})`} value={form[`f${d}`]} onChange={(e) => setForm({ ...form, [`f${d}`]: e.target.value })} /></div>
+        ))}
         <div><label style={LBL} htmlFor="cf-hor">Horizonte de venda (dias)</label>
           <select id="cf-hor" className="db-input" value={form.horizonte} onChange={(e) => setForm({ ...form, horizonte: e.target.value })}>
             {HORIZONTES.map((h) => <option key={h} value={h}>{h} dias</option>)}
           </select>
         </div>
       </div>
+
+      {(() => {
+        const ativos = veics.filter((v) => v.status !== "vendido" && Number(v.parcelas) === 1);
+        const diarioTotal = ativos.reduce((s, v) => s + (Number(v.juros_30) || 0) / 30, 0);
+        const acumuladoAteVenda = diarioTotal * horizonte;
+        return (
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12, marginBottom: 16 }}>
+            <div style={{ border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#92400e", textTransform: "uppercase", letterSpacing: 0.6 }}>Juros que o estoque acumula por dia</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#b45309" }}>{BRL(diarioTotal)}</div>
+              <div style={{ fontSize: 12, color: "#64748b" }}>{ativos.length} veículo(s) de 1 parcela em estoque</div>
+            </div>
+            <div style={{ border: "1px solid #fde68a", background: "#fffbeb", borderRadius: 14, padding: 14 }}>
+              <div style={{ fontSize: 11, fontWeight: 800, color: "#92400e", textTransform: "uppercase", letterSpacing: 0.6 }}>Juros acumulado até a venda em {horizonte} dias</div>
+              <div style={{ fontSize: 20, fontWeight: 800, color: "#b45309" }}>{BRL(acumuladoAteVenda)}</div>
+              <div style={{ fontSize: 12, color: "#64748b" }}>diário × {horizonte} dias, somado a todo o estoque</div>
+            </div>
+          </div>
+        );
+      })()}
 
       {mesAlvo && (
         <>
