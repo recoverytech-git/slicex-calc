@@ -1,3 +1,5 @@
+import { createPortal } from "react-dom";
+import { useEffect as useEffectPj } from "react";
 import PagamentosJuros from "../components/PagamentosJuros";
 import { numeroBR as numero } from "../lib/numeroBR";
 import { recalcularFinanciamento } from "../lib/recalcFinanciamento";
@@ -62,6 +64,15 @@ export default function VeiculoDetalheVisual() {
   const [dadosEq, setDadosEq] = useState(null);
   const uid = sessao?.user?.id;
 
+  const [slotPj, setSlotPj] = useState(null);
+  useEffectPj(() => {
+    const ouvir = (e) => {
+      if (e.source !== frame.current?.contentWindow || e.data?.type !== "pj-slot-ready") return;
+      setSlotPj(frame.current?.contentDocument?.getElementById("pj-slot") || null);
+    };
+    window.addEventListener("message", ouvir);
+    return () => window.removeEventListener("message", ouvir);
+  }, []);
   const enviar = useCallback(() => {
     if (!cache.current) return;
     const vendido = (cache.current?.vendas?.length ?? 0) > 0 || cache.current?.veiculo?.status === "vendido";
@@ -311,9 +322,7 @@ export default function VeiculoDetalheVisual() {
 
         {erro && <div style={{ padding: 16, fontSize: 13, fontWeight: 600 }}>{erro}</div>}
         {vendaOk && <PopupVendaRegistrada onIr={() => navigate("/estoque")} />}
-        <div className="cc-novo px-4 pt-3">
-          <PagamentosJuros veiculoId={id} financeiro={financeiro} />
-        </div>
+        {slotPj && createPortal(<PagamentosJuros veiculoId={id} financeiro={financeiro} />, slotPj)}
         <iframe
           ref={frame}
           src="/calculadora-veiculo.html"

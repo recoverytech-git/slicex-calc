@@ -532,7 +532,7 @@
     const placaTopo = document.getElementById('placa-topo');
     const cardJuros = () => {
       const antigo = document.getElementById('juros-regra'); if (antigo) antigo.remove();
-      if (!vf) return;
+      if (!vf) { const s0 = document.getElementById('pj-slot'); if (s0) s0.remove(); return; }
       const resul = $$('h2').find(h => /resultado da opera/i.test(h.textContent))?.closest('section');
       const modelo = secao('1. Identificação');
       if (!resul || !modelo) return;
@@ -559,6 +559,10 @@
             + linha('Juros diário acumulado', brl(r.acumulado), 'text-primary font-bold')
             + linha('Total de juros considerado', brl(r.total), 'text-primary font-bold');
       resul.parentNode.insertBefore(box, resul);
+      let slot = document.getElementById('pj-slot');
+      if (!slot) { slot = document.createElement('div'); slot.id = 'pj-slot'; }
+      resul.parentNode.insertBefore(slot, resul);
+      window.parent.postMessage({ type: 'pj-slot-ready' }, '*');
     };
     const cardDataVenda = () => {
       const antigo = document.getElementById('data-venda-editar'); if (antigo) antigo.remove();
