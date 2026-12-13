@@ -1,0 +1,37 @@
+import { useEffect, useState } from "react";
+import { Store } from "lucide-react";
+import { useAuth } from "../lib/auth";
+import { supabase, supabaseConfigurado } from "../lib/supabase";
+import { getLojaAtiva, setLojaAtiva } from "../lib/loja";
+
+/** Seletor de loja do administrador master. Escolher uma loja mostra os dados dela em todo o sistema. */
+export default function SeletorLoja() {
+  const { perfil } = useAuth();
+  const admin = perfil?.papel === "admin_master";
+  const [lojas, setLojas] = useState([]);
+
+  useEffect(() => {
+    if (!admin || !supabaseConfigurado) return;
+    supabase.rpc("listar_lojas").then(({ data, error }) => {
+      if (!error) setLojas(data || []);
+    });
+  }, [admin]);
+
+  if (!admin) return null;
+
+  const aoMudar = (e) => {
+    setLojaAtiva(e.target.value || null);
+    window.location.reload();
+  };
+
+  return (
+    <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text)", fontSize: 13, fontWeight: 700 }}>
+      <Store size={15} aria-hidden="true" />
+      <span className="sr-only" style={{ position: "absolute", width: 1, height: 1, overflow: "hidden", clip: "rect(0 0 0 0)" }}>Loja</span>
+      <select aria-label="Selecionar loja" value={getLojaAtiva() || ""} onChange={aoMudar} style={{ background: "transparent", border: "none", color: "inherit", fontSize: 13, fontWeight: 700, outline: "none", cursor: "pointer", maxWidth: 220 }}>
+        <option value="">Minha loja</option>
+        {lojas.map((l) => <option key={l.id} value={l.id}>{l.nome}{l.ativa ? "" : " (inativa)"}</option>)}
+      </select>
+    </label>
+  );
+}

@@ -3,6 +3,7 @@ import { motion } from "framer-motion";
 import logo from "../assets/logo.png";
 import { useMarca } from "../lib/marca";
 import Sino from "./Sino";
+import SeletorLoja from "./SeletorLoja";
 
 export default function Header({ subtitle }) {
   const marca = useMarca();
@@ -38,6 +39,7 @@ export default function Header({ subtitle }) {
           </div>
         </div>
       </Link>
+      <SeletorLoja />
       <Sino />
     </div>
   );
