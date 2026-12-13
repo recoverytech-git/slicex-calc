@@ -16,3 +16,9 @@ describe("seleção de loja", () => {
     expect(getLojaAtiva()).toBeNull();
   });
 });
+
+describe("Todas as lojas", () => {
+  it("não envia cabeçalho de loja para a visão consolidada", () => {
+    expect(cabecalhosLoja("todas")).toEqual({});
+  });
+});

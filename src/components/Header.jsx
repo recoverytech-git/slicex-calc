@@ -4,6 +4,7 @@ import logo from "../assets/logo.png";
 import { useMarca } from "../lib/marca";
 import Sino from "./Sino";
 import SeletorLoja from "./SeletorLoja";
+import VisaoTodasLojas from "./VisaoTodasLojas";
 
 export default function Header({ subtitle }) {
   const marca = useMarca();
@@ -11,6 +12,7 @@ export default function Header({ subtitle }) {
   const logoSrc = claro ? (marca.logo_claro || logo) : (marca.logo_header || logo);
   const logoPadrao = logoSrc === logo;
   return (
+    <>
     <div
       style={{
         background: "var(--bg-header)",
@@ -39,8 +41,12 @@ export default function Header({ subtitle }) {
           </div>
         </div>
       </Link>
-      <SeletorLoja />
-      <Sino />
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+        <SeletorLoja />
+        <Sino />
+      </div>
     </div>
+    <VisaoTodasLojas />
+    </>
   );
 }

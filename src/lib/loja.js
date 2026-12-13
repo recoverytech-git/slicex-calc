@@ -22,7 +22,10 @@ export function setLojaAtiva(id) {
   } catch { /* ignora */ }
 }
 
-/** Cabeçalhos extras enviados às requisições: somente quando há loja escolhida. */
+/** Valor do seletor para "Todas as lojas". Não envia cabeçalho: a visão consolidada usa funções próprias. */
+export const LOJA_TODAS = "todas";
+
+/** Cabeçalhos extras enviados às requisições: somente quando há uma loja específica escolhida. */
 export function cabecalhosLoja(id) {
-  return id ? { "x-loja-id": id } : {};
+  return id && id !== LOJA_TODAS ? { "x-loja-id": id } : {};
 }
