@@ -429,13 +429,14 @@
         const minimoLinha = v.preco_minimo != null ? `<div style="font:600 12px Inter,sans-serif;color:#475569;margin-top:6px">Preço mínimo (30 dias): ${fmtBRL(v.preco_minimo)}</div>` : '';
         const jurosChip = mostraPlaca && v.juros_diario > 0 ? `<span class="vc-chip vc-chip-juros"><span class="material-symbols-outlined">percent</span>J.E.T diário ${fmtBRL(v.juros_diario)}</span>` : '';
         const placa = v.placa ? `<span class="vc-plate" style="position:static;margin:0"><span class="vc-dot" style="background:#60a5fa"></span>${esc(v.placa)}</span>` : '';
+        const lojaChip = v.loja ? `<span class="vc-chip" style="background:#eef2ff;color:#3730a3">${esc(v.loja)}</span>` : '';
         return `
         <div class="vc" data-id="${esc(v.id)}" data-status="${esc(v.status)}" data-year="${Number(v.ano_modelo || 0)}" data-price="${Number(v.preco || 0)}" data-search="${esc([v.modelo, mostraPlaca ? v.placa : '', v.ano_modelo, v.marca].filter(Boolean).join(' ').toLowerCase())}" tabindex="0">
           <div class="vc-img">
             ${img}
             <span class="vc-status"><span class="vc-dot" style="background:${cor}"></span>${esc(ROTULO[v.status] || v.status)}</span>
             <span class="vc-year">${esc(v.ano_modelo ?? '—')}</span>
-            <div style="position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;z-index:3">${placa}${alerta}</div>
+            <div style="position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;z-index:3">${placa}${lojaChip}${alerta}</div>
           </div>
           <div class="vc-body">
             <h2 class="vc-title">${esc(v.modelo)}</h2>

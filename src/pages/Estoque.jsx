@@ -16,6 +16,7 @@ import { carregarLogo, podeFinanceiro, emitidoPor } from "../lib/relatorioPdf";
 import logoPadrao from "../assets/logo.png";
 import { useAuth } from "../lib/auth";
 import { useMarca } from "../lib/marca";
+import { getLojaAtiva, LOJA_TODAS } from "../lib/loja";
 
 const ROTULO = { em_preparacao: "Em preparação", disponivel: "Disponível", reservado: "Reservado", vendido: "Vendido", retirado: "Retirado" };
 
@@ -124,7 +125,14 @@ export default function Estoque() {
       // preço mínimo para não ter prejuízo em 30 dias: compra + custos + juros do mês (só com permissão)
       const jmPorVeiculo = {};
       for (const f of fiRes.data ?? []) jmPorVeiculo[f.veiculo_id] = Number(f.total_juros || 0);
+      const lojaTodas = perfil?.papel === "admin_master" && getLojaAtiva() === LOJA_TODAS;
+      const nomesLoja = {};
+      if (lojaTodas) {
+        const rl = await supabase.rpc("listar_lojas");
+        (rl.data || []).forEach((l) => { nomesLoja[l.id] = l.nome; });
+      }
       const mapeados = lista.map((v) => ({
+        loja: lojaTodas ? (nomesLoja[v.organizacao_id] ?? null) : null,
         preco_minimo: podeEq ? Math.round((Number(extras[v.id]?.preco_compra ?? v.preco_compra ?? 0) + Number(custosAd[v.id] || 0) + (jmPorVeiculo[v.id] || 0)) * 100) / 100 : null,
         id: v.id,
         modelo: v.modelo,
