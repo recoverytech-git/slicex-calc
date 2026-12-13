@@ -4,7 +4,6 @@ import logo from "../assets/logo.png";
 import { useMarca } from "../lib/marca";
 import Sino from "./Sino";
 import SeletorLoja from "./SeletorLoja";
-import VisaoTodasLojas from "./VisaoTodasLojas";
 
 export default function Header({ subtitle }) {
   const marca = useMarca();
@@ -46,7 +45,6 @@ export default function Header({ subtitle }) {
         <Sino />
       </div>
     </div>
-    <VisaoTodasLojas />
     </>
   );
 }
