@@ -426,7 +426,7 @@
         const icone = dias >= 30 ? 'warning' : 'schedule';
         const alerta = dias == null ? '' : `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap;backdrop-filter:blur(6px);${estiloAlerta}"><span class="material-symbols-outlined" style="font-size:16px">${icone}</span>${dias >= 30 ? 'Parado há ' + dias + ' dias' : dias + ' dias em estoque'}</span>`;
         const jurosLinha = '';
-        const minimoLinha = v.preco_minimo != null ? `<div style="font:600 12px Inter,sans-serif;color:#475569;margin-top:6px">Preço mínimo (30 dias): ${fmtBRL(v.preco_minimo)}</div>` : '';
+        const minimoLinha = v.preco_minimo != null ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0"><span style="font:700 11px Inter,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#047857">Preço mínimo · 30 dias</span><span style="font:800 15px Inter,sans-serif;color:#065f46;font-variant-numeric:tabular-nums">${fmtBRL(v.preco_minimo)}</span></div>` : '';
         const jurosChip = mostraPlaca && v.juros_diario > 0 ? `<span class="vc-chip vc-chip-juros"><span class="material-symbols-outlined">percent</span>J.E.T diário ${fmtBRL(v.juros_diario)}</span>` : '';
         const placa = v.placa ? `<span class="vc-plate" style="position:static;margin:0"><span class="vc-dot" style="background:#60a5fa"></span>${esc(v.placa)}</span>` : '';
         const lojaChip = v.loja ? `<span class="vc-chip" style="background:#eef2ff;color:#3730a3">${esc(v.loja)}</span>` : '';
@@ -436,14 +436,14 @@
             ${img}
             <span class="vc-status"><span class="vc-dot" style="background:${cor}"></span>${esc(ROTULO[v.status] || v.status)}</span>
             <span class="vc-year">${esc(v.ano_modelo ?? '—')}</span>
-            <div style="position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;z-index:3">${placa}${lojaChip}${alerta}</div>
+            <div style="position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;z-index:3">${lojaChip}${alerta}</div>
           </div>
           <div class="vc-body">
-            <h2 class="vc-title">${esc(v.modelo)}</h2>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${placa}<h2 class="vc-title" style="margin:0">${esc(v.modelo)}</h2></div>
             <div class="vc-chips">
-              <span class="vc-chip"><span class="material-symbols-outlined">speed</span>${esc(km)}</span>
-              <span class="vc-chip"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
-              <span class="vc-chip"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
+              <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">speed</span>${esc(km)}</span>
+              <span class="vc-chip" style="background:#fff7ed;color:#c2410c;border-color:#fed7aa"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
+              <span class="vc-chip" style="background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
               ${jurosChip}
             </div>
             ${jurosLinha}${minimoLinha}
