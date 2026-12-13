@@ -1,55 +1,6 @@
--- 0064: a loja escolhida pelo administrador master passa a valer em TODAS as regras de acesso.
--- Antes, várias regras liam a loja direto da tabela de perfis e ignoravam minha_organizacao().
--- Esta migração troca essas leituras por minha_organizacao(), somente para o usuário logado (auth.uid()).
--- Para os demais perfis, minha_organizacao() devolve a própria loja, então nada muda.
+-- 0064: resumo consolidado de todas as lojas (somente administrador master).
+-- O ajuste automático de regras de acesso foi removido desta versão e será feito por lista explícita (0065).
 
-do $$
-declare
-  r record;
-  re constant text := '\(\s*SELECT\s+(public\.)?perfis\.organizacao_id\s+FROM\s+(public\.)?perfis\s+WHERE\s+\((public\.)?perfis\.id\s*=\s*auth\.uid\(\)\)\s*\)';
-  q text; w text; nq text; nw text;
-  n_pol int := 0;
-  n_fn int := 0;
-  nd text;
-begin
-  -- 1) políticas de acesso (RLS) das tabelas do sistema
-  for r in
-    select schemaname, tablename, policyname, qual, with_check
-    from pg_policies
-    where schemaname = 'public'
-      and (qual ~* 'perfis\.organizacao_id' or with_check ~* 'perfis\.organizacao_id')
-  loop
-    q := r.qual; w := r.with_check;
-    nq := regexp_replace(coalesce(q, ''), re, 'public.minha_organizacao()', 'gi');
-    nw := regexp_replace(coalesce(w, ''), re, 'public.minha_organizacao()', 'gi');
-    if nq is distinct from coalesce(q, '') or nw is distinct from coalesce(w, '') then
-      execute format('alter policy %I on %I.%I %s %s',
-        r.policyname, r.schemaname, r.tablename,
-        case when q is not null then 'using (' || nq || ')' else '' end,
-        case when w is not null then 'with check (' || nw || ')' else '' end);
-      n_pol := n_pol + 1;
-    end if;
-  end loop;
-
-  -- 2) funções do sistema que leem a loja do usuário logado direto da tabela de perfis
-  for r in
-    select p.oid, pg_get_functiondef(p.oid) as def
-    from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.proname <> 'minha_organizacao'
-      and pg_get_functiondef(p.oid) ~* 'perfis\.organizacao_id'
-  loop
-    nd := regexp_replace(r.def, re, 'public.minha_organizacao()', 'gi');
-    if nd <> r.def then
-      execute nd;
-      n_fn := n_fn + 1;
-    end if;
-  end loop;
-
-  raise notice 'isolamento por loja: % politicas e % funcoes ajustadas', n_pol, n_fn;
-end $$;
-
--- 3) resumo consolidado de todas as lojas (somente administrador master).
 create or replace function public.resumo_todas_lojas()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 begin
