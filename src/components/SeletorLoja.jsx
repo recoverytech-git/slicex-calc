@@ -9,11 +9,15 @@ export default function SeletorLoja() {
   const { perfil } = useAuth();
   const admin = perfil?.papel === "admin_master";
   const [lojas, setLojas] = useState([]);
+  const [banco, setBanco] = useState(null);
 
   useEffect(() => {
     if (!admin || !supabaseConfigurado) return;
     supabase.rpc("listar_lojas").then(({ data, error }) => {
       if (!error) setLojas(data || []);
+    });
+    supabase.rpc("diagnostico_loja").then(({ data, error }) => {
+      if (!error) setBanco(data || null);
     });
   }, [admin]);
 
@@ -29,6 +33,7 @@ export default function SeletorLoja() {
   };
 
   return (
+    <>
     <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text)", fontSize: 13, fontWeight: 700 }}>
       <Store size={15} aria-hidden="true" />
       <select aria-label="Selecionar loja" value={valorAtual} onChange={aoMudar} style={{ background: "transparent", border: "none", color: "inherit", fontSize: 13, fontWeight: 700, outline: "none", cursor: "pointer", maxWidth: 240 }}>
@@ -37,5 +42,11 @@ export default function SeletorLoja() {
         {outras.map((l) => <option key={l.id} value={l.id}>{l.nome}{l.ativa ? "" : " (inativa)"}</option>)}
       </select>
     </label>
+      {banco && (
+        <span title="Loja que o banco de dados está usando nas consultas" style={{ fontSize: 11, fontWeight: 700, color: "var(--text-mute)", whiteSpace: "nowrap" }}>
+          Banco usando: {banco.loja_usada_pelo_banco === propria ? "Minha loja" : (lojas.find((l) => l.id === banco.loja_usada_pelo_banco)?.nome || banco.loja_usada_pelo_banco || "—")}
+        </span>
+      )}
+    </>
   );
 }
