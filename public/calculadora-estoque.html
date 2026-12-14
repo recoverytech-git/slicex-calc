@@ -388,6 +388,8 @@
         .vc-body { padding: 14px 16px 0; }
         .vc-title { margin: 0; font: 800 17px 'Plus Jakarta Sans', sans-serif; text-transform: uppercase; color: #0b1c30; letter-spacing: -.01em; }
         .vc-chips { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 12px; overflow: hidden; }
+        .vc-chip { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .vc-title { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; line-height: 1.15; }
         @media (max-width: 520px) { .vc-chip { font-size: 9px !important; padding: 3px 6px !important; gap: 3px !important; } }
         .vc-chip-juros { background: #fff7ed; color: #b45309; }
         .vc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #eff4ff; color: #434655; font: 600 10px Inter, sans-serif; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
@@ -440,11 +442,11 @@
             <div style="position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:6px;flex-wrap:nowrap;z-index:3">${lojaChip}${alerta}</div>
           </div>
           <div class="vc-body">
-            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${placa}<h2 class="vc-title" style="margin:0">${esc(v.modelo)}</h2></div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:nowrap;min-width:0">${placa}<h2 class="vc-title" style="margin:0">${esc(v.modelo)}</h2></div>
             <div class="vc-chips">
               <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">speed</span>${esc(km)}</span>
               <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
-              <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
+              <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">settings</span>${esc(abreviarCambio(v.cambio))}</span>
               ${jurosChip}
             </div>
             ${jurosLinha}${minimoLinha}
@@ -458,11 +460,36 @@
           </div>
         </div>`;
       }).join('');
+      requestAnimationFrame(ajustarTitulos);
       container.querySelectorAll('.vc').forEach(c => {
         c.addEventListener('click', () => postParent({ type: 'abrir', id: c.dataset.id }));
         c.addEventListener('keydown', (e) => { if (e.key === 'Enter') postParent({ type: 'abrir', id: c.dataset.id }); });
       });
     }
+
+    /* Câmbio abreviado nos cards (texto completo fica no título do badge) */
+    function abreviarCambio(c) {
+      if (!c) return '—';
+      const t = String(c).toUpperCase();
+      if (t.includes('AUTOM')) return 'AUTOMÁT.';
+      if (t.includes('MANUAL')) return 'MANUAL';
+      return String(c);
+    }
+
+    /* Nome do veículo: diminui a fonte até caber em uma linha; volta ao tamanho normal quando há espaço */
+    function ajustarTitulos() {
+      document.querySelectorAll('.vc-title').forEach(h => {
+        h.style.fontSize = '';
+        let tam = parseFloat(getComputedStyle(h).fontSize) || 18;
+        let guarda = 0;
+        while (h.scrollWidth > h.clientWidth + 1 && tam > 12 && guarda++ < 40) {
+          tam -= 0.5;
+          h.style.fontSize = tam + 'px';
+        }
+      });
+    }
+    let _ajusteNome = 0;
+    window.addEventListener('resize', () => { cancelAnimationFrame(_ajusteNome); _ajusteNome = requestAnimationFrame(ajustarTitulos); });
 
     /* Cartoes de resumo com valores reais */
     function acharGradeResumo() {
