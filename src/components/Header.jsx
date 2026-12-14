@@ -40,7 +40,7 @@ export default function Header({ subtitle }) {
           </div>
         </div>
       </Link>
-      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12 }}>
+      <div style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 12, minWidth: 0, flexShrink: 1 }}>
         <SeletorLoja />
         <Sino />
       </div>
