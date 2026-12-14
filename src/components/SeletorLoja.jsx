@@ -35,7 +35,7 @@ export default function SeletorLoja() {
 
   return (
     <>
-    <label style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text)", fontSize: 13, fontWeight: 700 }}>
+    <label className="sel-loja" style={{ display: "inline-flex", alignItems: "center", gap: 8, padding: "6px 12px", borderRadius: 999, border: "1px solid var(--border)", background: "var(--bg-card)", color: "var(--text)", fontSize: 13, fontWeight: 700 }}>
       <Store size={15} aria-hidden="true" />
       <select aria-label="Selecionar loja" value={valorAtual} onChange={aoMudar} style={{ background: "transparent", border: "none", color: "inherit", fontSize: 13, fontWeight: 700, outline: "none", cursor: "pointer", maxWidth: "min(200px, 34vw)", minWidth: 0 }}>
         <option value="">Minha loja</option>

@@ -387,7 +387,8 @@
         .vc-plate { position: absolute; bottom: 10px; left: 10px; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 8px; background: rgba(11,28,48,.85); color: #fff; font: 700 11px Inter, sans-serif; letter-spacing: .1em; }
         .vc-body { padding: 14px 16px 0; }
         .vc-title { margin: 0; font: 800 17px 'Plus Jakarta Sans', sans-serif; text-transform: uppercase; color: #0b1c30; letter-spacing: -.01em; }
-        .vc-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+        .vc-chips { display: flex; flex-wrap: nowrap; gap: 6px; margin-top: 12px; overflow: hidden; }
+        @media (max-width: 520px) { .vc-chip { font-size: 9px !important; padding: 3px 6px !important; gap: 3px !important; } }
         .vc-chip-juros { background: #fff7ed; color: #b45309; }
         .vc-chip { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: 8px; background: #eff4ff; color: #434655; font: 600 10px Inter, sans-serif; text-transform: uppercase; white-space: nowrap; flex-shrink: 0; }
         .vc-chip .material-symbols-outlined { font-size: 14px; }
@@ -426,7 +427,7 @@
         const icone = dias >= 30 ? 'warning' : 'schedule';
         const alerta = dias == null ? '' : `<span style="display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font:600 11px Inter,sans-serif;white-space:nowrap;backdrop-filter:blur(6px);${estiloAlerta}"><span class="material-symbols-outlined" style="font-size:16px">${icone}</span>${dias >= 30 ? 'Parado há ' + dias + ' dias' : dias + ' dias em estoque'}</span>`;
         const jurosLinha = '';
-        const minimoLinha = v.preco_minimo != null ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #a7f3d0"><span style="font:700 11px Inter,sans-serif;letter-spacing:.5px;text-transform:uppercase;color:#047857">Preço mínimo · 30 dias</span><span style="font:800 15px Inter,sans-serif;color:#065f46;font-variant-numeric:tabular-nums">${fmtBRL(v.preco_minimo)}</span></div>` : '';
+        const minimoLinha = v.preco_minimo != null ? `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding:6px 10px;border-radius:10px;background:#ecfdf5;border:1px solid #a7f3d0;white-space:nowrap"><span style="font:700 9px Inter,sans-serif;letter-spacing:.4px;text-transform:uppercase;color:#047857">Preço mínimo · 30 dias</span><span style="font:800 13px Inter,sans-serif;color:#065f46;font-variant-numeric:tabular-nums">${fmtBRL(v.preco_minimo)}</span></div>` : '';
         const jurosChip = mostraPlaca && v.juros_diario > 0 ? `<span class="vc-chip vc-chip-juros"><span class="material-symbols-outlined">percent</span>J.E.T diário ${fmtBRL(v.juros_diario)}</span>` : '';
         const placa = v.placa ? `<span class="vc-plate" style="position:static;margin:0"><span class="vc-dot" style="background:#60a5fa"></span>${esc(v.placa)}</span>` : '';
         const lojaChip = v.loja ? `<span class="vc-chip" style="background:#eef2ff;color:#3730a3">${esc(v.loja)}</span>` : '';
@@ -442,8 +443,8 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">${placa}<h2 class="vc-title" style="margin:0">${esc(v.modelo)}</h2></div>
             <div class="vc-chips">
               <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">speed</span>${esc(km)}</span>
-              <span class="vc-chip" style="background:#fff7ed;color:#c2410c;border-color:#fed7aa"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
-              <span class="vc-chip" style="background:#f5f3ff;color:#6d28d9;border-color:#ddd6fe"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
+              <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">local_gas_station</span>${esc(v.combustivel || '—')}</span>
+              <span class="vc-chip" style="background:#eff6ff;color:#1d4ed8;border-color:#bfdbfe"><span class="material-symbols-outlined">settings</span>${esc(v.cambio || '—')}</span>
               ${jurosChip}
             </div>
             ${jurosLinha}${minimoLinha}

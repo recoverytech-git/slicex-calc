@@ -123,7 +123,7 @@ export default function GestaoInteligente() {
               <div key={l.id} className="db-kpi" style={{ gap: 8 }}>
                 <div style={{ fontWeight: 800, color: "var(--text)" }}>{l.modelo} {l.placa ? `· ${l.placa}` : ""}</div>
                 {l.riscos.map((r, i) => (
-                  <span key={i} className={`db-pill ${nivel[r.nivel] || "db-pill-azul"}`} style={{ alignSelf: "flex-start" }}>{r.texto}</span>
+                  <span key={i} className={`db-pill ${nivel[r.nivel] || "db-pill-azul"}`} style={{ alignSelf: "flex-start", maxWidth: "100%", whiteSpace: "normal", textAlign: "left", lineHeight: 1.35, height: "auto", padding: "6px 12px" }}>{r.texto}</span>
                 ))}
               </div>
             ))}
