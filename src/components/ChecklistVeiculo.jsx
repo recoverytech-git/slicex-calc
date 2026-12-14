@@ -25,12 +25,23 @@ export const DOCUMENTACAO = [["conferida", "Conferida"], ["pendente", "Pendente"
 export const CHECKLIST_INICIAL = Object.fromEntries([
   ...ITENS.map(([k]) => [k, null]), ["documentacao_status", "nao_informado"], ["observacoes", ""],
 ]);
+const CSS_CHECKLIST = `
+.chk-linha{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.chk-tri{display:inline-flex;flex-wrap:wrap;gap:4px}
+.chk-doc{display:flex;gap:6px;flex-wrap:wrap}
+@media (max-width:520px){
+  .chk-linha{flex-direction:column;align-items:stretch;gap:6px}
+  .chk-tri{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:100%}
+  .chk-tri button{width:100%;padding:9px 4px !important;font-size:12px}
+  .chk-doc{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  .chk-doc button{width:100%;padding:9px 6px !important}
+}`;
 const rotuloSimNao = (v) => (v === true ? "Sim" : v === false ? "Não" : "Não informado");
 const rotuloDoc = (v) => DOCUMENTACAO.find(([k]) => k === v)?.[1] ?? "Não informado";
 
 function Tri({ valor, onChange }) {
   return (
-    <div style={{ display: "inline-flex", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: 14, background: "#eff4ff", border: "1px solid #d3e4fe" }}>
+    <div className="chk-tri" style={{ padding: 4, borderRadius: 14, background: "#eff4ff", border: "1px solid #d3e4fe" }}>
       {[[true, "Sim", "#10b981"], [false, "Não", "#ba1a1a"], [null, "Não informado", null]].map(([v, rotulo, cor]) => {
         const ativo = valor === v;
         return (
@@ -104,8 +115,9 @@ export default function ChecklistVeiculo({ veiculoId, valor, onMudar, podeEditar
         </div>
       )}
 
+      <style>{CSS_CHECKLIST}</style>
       {ITENS.map(([k, rotulo]) => (
-        <div key={k} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+        <div key={k} className="chk-linha">
           <span style={{ fontSize: 13, color: "var(--text)" }}>{rotulo}</span>
           {bloqueado
             ? <span style={{ fontSize: 13, fontWeight: 600, color: form[k] === true ? "var(--accent)" : "var(--text-dim)" }}>{rotuloSimNao(form[k])}</span>
@@ -117,7 +129,7 @@ export default function ChecklistVeiculo({ veiculoId, valor, onMudar, podeEditar
         <label style={{ fontSize: 12, color: "var(--text-dim)", display: "block", marginBottom: 6 }}>Documentação</label>
         {bloqueado
           ? <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text)" }}>{rotuloDoc(form.documentacao_status)}</span>
-          : <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+          : <div className="chk-doc">
               {DOCUMENTACAO.map(([v, rotulo]) => (
                 <button key={v} type="button" onClick={() => setForm({ ...form, documentacao_status: v })}
                   style={{ padding: "6px 10px", borderRadius: "var(--r-sm)", fontSize: 12, fontWeight: 600, cursor: "pointer",
